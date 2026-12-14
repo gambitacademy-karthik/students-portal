@@ -9,13 +9,13 @@ import studiesPage from '../../legacy-reference/Students Portal Studies V2.8.htm
 import './App.css'
 
 const pages = [
-  { id: 'hub', label: 'Home', title: 'Student Portal', html: hubPage },
-  { id: 'puzzles', label: 'Puzzles', title: 'Tactical Puzzles', html: puzzlesPage },
-  { id: 'studies', label: 'Studies', title: 'Curriculum Studies', html: studiesPage },
-  { id: 'practice', label: 'Practice', title: 'Practice Sessions', html: practicePage },
-  { id: 'computer', label: 'Play vs Computer', title: 'Play vs Computer', html: computerPage },
-  { id: 'online', label: 'Play Online', title: 'Play Online', html: onlinePage },
-  { id: 'blindfold', label: 'Blindfold', title: 'Blindfold Chess Memory', html: blindfoldPage },
+  { id: 'hub', title: 'Student Portal', html: hubPage },
+  { id: 'puzzles', title: 'Tactical Puzzles', html: puzzlesPage },
+  { id: 'studies', title: 'Curriculum Studies', html: studiesPage },
+  { id: 'practice', title: 'Practice Sessions', html: practicePage },
+  { id: 'computer', title: 'Play vs Computer', html: computerPage },
+  { id: 'online', title: 'Play Online', html: onlinePage },
+  { id: 'blindfold', title: 'Blindfold Chess Memory', html: blindfoldPage },
 ]
 
 const integrationScript = `
@@ -89,20 +89,8 @@ function App() {
             <small>Student Portal</small>
           </span>
         </a>
-        <nav className="portal-navigation" aria-label="Student portal pages">
-          {pages.map((page) => (
-            <button
-              key={page.id}
-              type="button"
-              className={page.id === activePageId ? 'portal-tab is-active' : 'portal-tab'}
-              aria-pressed={page.id === activePageId}
-              onClick={() => setActivePageId(page.id)}
-            >
-              {page.label}
-            </button>
-          ))}
-        </nav>
       </header>
+
       <iframe
         key={activePage.id}
         ref={frameRef}
