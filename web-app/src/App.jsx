@@ -8,6 +8,8 @@ import puzzlesPage from '../../legacy-reference/Students Portal Puzzles V3.3.htm
 import studiesPage from '../../legacy-reference/Students Portal Studies V2.8.html?raw'
 import streakPage from '../../legacy-reference/Students Portal Streak V1.3.html?raw'
 import trainingsPage from '../../legacy-reference/Students Training Portal V1.3.html?raw'
+import { useAuth } from './auth/useAuth.js'
+import StudentLogin from './components/StudentLogin.jsx'
 import './App.css'
 
 const pages = [
@@ -41,15 +43,40 @@ window.addEventListener('load', function () {
 </script>
 `
 
+const supabaseSessionScript = `
+<script>
+(function () {
+  if (!window.supabase || window.supabase.__portalAuthPatched) return;
+  var createClient = window.supabase.createClient.bind(window.supabase);
+  window.supabase.createClient = function (url, key, options) {
+    var config = options || {};
+    var auth = Object.assign({}, config.auth || {}, {
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      persistSession: true,
+      storage: window.localStorage
+    });
+    return createClient(url, key, Object.assign({}, config, { auth: auth }));
+  };
+  window.supabase.__portalAuthPatched = true;
+})();
+</script>
+`
+
 function preparePage(html) {
-  const bodyEnd = html.toLowerCase().lastIndexOf('</body>')
-  if (bodyEnd === -1) return `${html}${integrationScript}`
-  return `${html.slice(0, bodyEnd)}${integrationScript}${html.slice(bodyEnd)}`
+  const withSessionStorage = html.replace(
+    /(<script\b[^>]*src=["'][^"']*supabase[^"']*["'][^>]*>\s*<\/script>)/i,
+    `$1${supabaseSessionScript}`,
+  )
+  const bodyEnd = withSessionStorage.toLowerCase().lastIndexOf('</body>')
+  if (bodyEnd === -1) return `${withSessionStorage}${integrationScript}`
+  return `${withSessionStorage.slice(0, bodyEnd)}${integrationScript}${withSessionStorage.slice(bodyEnd)}`
 }
 
 function App() {
   const [activePageId, setActivePageId] = useState('hub')
   const frameRef = useRef(null)
+  const { loading, logout, session, student } = useAuth()
   const activePage = pages.find((page) => page.id === activePageId) ?? pages[0]
 
   useEffect(() => {
@@ -58,37 +85,53 @@ function App() {
 
   useEffect(() => {
     function handlePageMessage(event) {
-      if (event.source !== frameRef.current?.contentWindow) return
+      if (
+        event.source !== frameRef.current?.contentWindow ||
+        event.origin !== window.location.origin
+      ) {
+        return
+      }
 
       const { type, page } = event.data ?? {}
       if (type === 'GET_STUDENT') {
-        let student
-        try {
-          student = JSON.parse(localStorage.getItem('gambit_current_student') || 'null')
-        } catch (error) {
-          console.error('Unable to restore the saved student session', error)
-          return
-        }
-        if (student && typeof student === 'object') {
-          event.source.postMessage({ type: 'RESTORE_STUDENT', student }, '*')
+        if (session && student) {
+          event.source.postMessage(
+            { type: 'RESTORE_STUDENT', student },
+            window.location.origin,
+          )
         }
         return
       }
 
       if (type === 'STUDENT_LOGGED_OUT') {
         setActivePageId('hub')
+        logout().catch((error) => {
+          console.error('Unable to end the Supabase session', error)
+        })
         return
       }
 
       if (type !== 'REACT_PORTAL_NAVIGATE' && type !== 'NAVIGATE') return
-      if (pages.some((candidate) => candidate.id === page)) {
+      if (session && student && pages.some((candidate) => candidate.id === page)) {
         setActivePageId(page)
       }
     }
 
     window.addEventListener('message', handlePageMessage)
     return () => window.removeEventListener('message', handlePageMessage)
-  }, [])
+  }, [logout, session, student])
+
+  if (loading) {
+    return (
+      <main className="auth-screen">
+        <p className="auth-loading" role="status">Checking your student session…</p>
+      </main>
+    )
+  }
+
+  if (!session || !student) {
+    return <StudentLogin onAuthenticated={() => setActivePageId('hub')} />
+  }
 
   return (
     <main className="portal-shell">

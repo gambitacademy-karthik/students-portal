@@ -22,6 +22,16 @@ The GitHub Pages URL is `https://gambitacademy-karthik.github.io/students-portal
 
 To publish changes, commit and push them to `dev` or `main`.
 
+## Student authentication backend
+
+The React sign-in calls the `verify-student` Edge Function. Before using it:
+
+1. Apply `../supabase/migrations/20261214120000_student_auth_and_rls.sql` in the Supabase SQL Editor.
+2. Set a random, server-only `PORTAL_AUTH_SECRET` of at least 32 characters in Supabase Edge Function secrets. Keep it stable; changing it invalidates the portal's generated Auth credentials. Never put it in Vite variables or commit it.
+3. From the repository root, deploy the function with `supabase functions deploy verify-student --project-ref jchcpqbekeimcdpjlmvi`.
+
+The function uses Supabase's built-in `SUPABASE_URL` and supports both legacy `SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` variables and the newer `SUPABASE_PUBLISHABLE_KEYS`/`SUPABASE_SECRET_KEYS` key rings. Add any custom site origins to `PORTAL_ALLOWED_ORIGINS` if needed. The migration replaces existing RLS policies on its listed portal tables. Student/activity rows become student-scoped; learning content is readable only to authenticated portal sessions. Review that change before applying it, especially if other clients depend on the old policies. The browser only contains a public key; the secret key remains server-side.
+
 ## Install as an app
 
 The portal includes a web app manifest and a service worker. Open the deployed site over HTTPS, then use the browser's **Install app** or **Add to Home Screen** option. The service worker caches the app shell and built assets after an online visit; Supabase data and third-party chess resources still require an internet connection.

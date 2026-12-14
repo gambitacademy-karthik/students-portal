@@ -1,0 +1,4 @@
+project_id = "jchcpqbekeimcdpjlmvi"
+
+[functions.verify-student]
+verify_jwt = true
