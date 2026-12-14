@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Practice Sessions - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      overflow-x: hidden;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .square-55d63, .piece-417db {
+      cursor: pointer !important;
+      touch-action: manipulation;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-engine-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
+
+    .board-coord-container {
+      position: relative;
+      padding: 12px 12px 18px 18px;
+      background-color: #0f172a;
+      border-radius: 1.25rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      width: 100%;
+      max-width: 580px;
+      margin: 0 auto;
+    }
+    @media (min-width: 640px) {
+      .board-coord-container {
+        padding: 18px 18px 24px 24px;
+        border-radius: 1.5rem;
+      }
+    }
+
+    #practice-board { width: 100% !important; aspect-ratio: 1 / 1; }
+    #practice-board .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute;
+      bottom: 4px; left: 18px; right: 12px; color: #94a3b8; font-size: 11px; font-weight: 800; font-family: monospace; letter-spacing: 1px; text-transform: uppercase;
+      pointer-events: none;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute;
+      top: 12px; bottom: 18px; left: 4px; width: 12px; color: #94a3b8; font-size: 11px; font-weight: 800; font-family: monospace; text-align: center;
+      pointer-events: none;
+    }
+    @media (min-width: 640px) {
+      .board-file-labels { bottom: 6px; left: 24px; right: 18px; font-size: 14px; }
+      .board-rank-labels { top: 18px; bottom: 24px; left: 6px; width: 14px; font-size: 14px; }
+    }
+
+    #auth-gate-modal.hidden, #board-popup-overlay.hidden, #promotion-modal.hidden, #challenge-intro-overlay.hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+    @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    .clock-active-player {
+      border-color: #fbbf24 !important;
+      background-color: rgba(251, 191, 36, 0.12) !important;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.2);
+    }
+    .clock-active-engine {
+      border-color: #818cf8 !important;
+      background-color: rgba(99, 102, 241, 0.14) !important;
+      box-shadow: 0 0 18px rgba(99, 102, 241, 0.2);
+    }
+    .clock-low-danger {
+      border-color: #f43f5e !important;
+      background-color: rgba(244, 63, 94, 0.18) !important;
+      color: #fda4af !important;
+      animation: pulseLow 0.8s infinite alternate;
+    }
+    @keyframes pulseLow {
+      from { box-shadow: 0 0 8px rgba(244, 63, 94, 0.25); }
+      to { box-shadow: 0 0 20px rgba(244, 63, 94, 0.65); }
+    }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070a14; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH REQUIRED / LOGIN GATE MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to access your practice sessions.</p>
+      <button onclick="window.top.location.href='https://www.gambitchessacademy.com/students-portal'" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- STARTUP 5-TIME CHALLENGE NOTIFICATION MODAL -->
+  <div id="challenge-intro-overlay" class="fixed inset-0 bg-slate-950/90 backdrop-blur-sm z-50 hidden items-center justify-center p-4" style="display: none;">
+    <div class="bg-slate-900 border border-amber-400/40 rounded-3xl p-6 sm:p-7 max-w-md w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-3 border border-amber-400/30">⏱️</div>
+      <h3 id="intro-modal-title" class="text-lg sm:text-xl font-black text-white mb-2">5-Time Timed Challenge!</h3>
+      <p id="intro-modal-msg" class="text-xs sm:text-sm text-slate-200 leading-relaxed mb-4">
+        To master this puzzle, you must solve it <b class="text-amber-400">5 times</b>. Each round your timer gets faster!
+      </p>
+
+      <div id="intro-rounds-preview" class="grid grid-cols-5 gap-1.5 mb-4 text-[11px] font-mono">
+        <!-- Populated dynamically -->
+      </div>
+
+      <div class="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-slate-300 mb-5 leading-relaxed">
+        🤖 The computer has <b class="text-indigo-400">5:00 minutes</b> on its clock.<br>
+        If your time runs out, you can retry that round right away!
+      </div>
+
+      <div id="intro-mastered-banner" class="hidden mb-4 p-2.5 rounded-xl bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-xs font-bold">
+        🏆 Already Mastered! Feel free to practice all 5 rounds again!
+      </div>
+
+      <div class="flex gap-2.5">
+        <button onclick="exitArena()" class="px-4 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold text-xs transition">Back</button>
+        <button id="intro-start-btn" onclick="startChallengeFromIntro()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+          Start Round 1 (2:00) ▶
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div onclick="navTo('hub')" class="flex items-center space-x-3 cursor-pointer">
+        <div class="bg-gradient-to-tr from-indigo-600 to-amber-400 text-white p-2.5 rounded-2xl font-bold shadow-md">⚔️</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">Practice Sessions</h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-amber-400 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap gap-1">
+        <button onclick="navTo('hub')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🏠 Home</button>
+        <button onclick="navTo('puzzles')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎯 Puzzles</button>
+        <button onclick="navTo('studies')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
+        <button class="px-3 py-1.5 rounded-xl font-bold bg-amber-400 text-blue-950 shadow-md">⚔️ Practice</button>
+        <button onclick="navTo('computer')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🤖 vs Computer</button>
+        <button onclick="navTo('online')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🌐 Play Online</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="pos-count-badge" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">0 Positions</span>
+        <span id="sync-indicator" class="text-[10px] text-emerald-400 font-mono bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">⚡ Live Synced</span>
+        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <main class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-5 flex-1 flex flex-col">
+    
+    <!-- DIRECTORY SCREEN -->
+    <div id="directory-screen" class="space-y-4">
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        
+        <!-- LEFT SIDEBAR: PURE CHAPTER CATEGORIES ONLY -->
+        <div class="md:col-span-4 lg:col-span-3 space-y-2.5 max-h-[760px] overflow-y-auto pr-1" id="category-cards-list">
+          <!-- Populated from Supabase in Real Time -->
+        </div>
+
+        <!-- RIGHT POSITIONS FEED -->
+        <div class="md:col-span-8 lg:col-span-9 space-y-3.5" id="positions-feed-container">
+          <!-- Populated from Supabase in Real Time -->
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ARENA SCREEN: PLAY SETUP POSITION VS STOCKFISH -->
+    <div id="arena-screen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start">
+      
+      <!-- BOARD SECTION -->
+      <div class="lg:col-span-7 flex flex-col items-center w-full">
+        <!-- ARENA TOP BAR -->
+        <div class="w-full max-w-[580px] flex items-center justify-between gap-3 mb-2.5 bg-slate-900 border border-slate-800 p-3 rounded-2xl shadow-lg">
+          <button onclick="exitArena()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md transition active:scale-95 shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4 stroke-[3]"></i>
+            <span>Back to Positions</span>
+          </button>
+          
+          <div class="text-right truncate min-w-0">
+            <div class="flex items-center justify-end gap-1.5 mb-0.5 flex-wrap">
+              <span id="arena-mastered-badge" class="hidden px-2 py-0.5 rounded-md text-[10px] font-black font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🏆 Mastered</span>
+              <span id="arena-mode-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">Fixed</span>
+              <span id="arena-goal-badge" class="px-2 py-0.5 rounded-md text-[10px] font-bold font-mono bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Goal: Win</span>
+            </div>
+            <h3 id="arena-position-title" class="text-xs sm:text-sm font-extrabold text-white truncate">Position Name</h3>
+          </div>
+        </div>
+
+        <!-- 5-ROUND TIMED CHALLENGE PANEL (SHOWN ONLY FOR TIMED PUZZLES) -->
+        <div id="timed-challenge-panel" class="hidden w-full max-w-[580px] mb-2.5 bg-slate-900 border border-amber-500/30 rounded-2xl p-3 shadow-lg space-y-2.5">
+          <!-- 5 Round Progress Pills -->
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-extrabold text-amber-400 uppercase tracking-wider flex items-center gap-1">
+              <span>⏱️</span> <span id="challenge-round-label">Round 1 of 5</span>
+            </span>
+            <span class="text-[10px] text-slate-400 font-mono">Solve 5 times to Master</span>
+          </div>
+          <div id="challenge-step-pills" class="grid grid-cols-5 gap-1.5">
+            <!-- Populated dynamically -->
+          </div>
+
+          <!-- Dual Chess Clocks -->
+          <div class="grid grid-cols-2 gap-2.5">
+            <div id="student-clock-box" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between transition">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Your Clock</div>
+                <div id="student-clock-round-sub" class="text-[10px] font-mono text-amber-400">Round 1/5</div>
+              </div>
+              <div id="student-clock-display" class="font-mono text-xl sm:text-2xl font-black text-white tabular-nums">02:00</div>
+            </div>
+
+            <div id="engine-clock-box" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between transition">
+              <div>
+                <div class="text-[10px] font-bold uppercase text-slate-400">Engine Clock</div>
+                <div class="text-[10px] font-mono text-indigo-400">Stockfish</div>
+              </div>
+              <div id="engine-clock-display" class="font-mono text-xl sm:text-2xl font-black text-slate-200 tabular-nums">05:00</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- STATUS & EVAL BAR -->
+        <div class="w-full max-w-[580px] flex justify-between items-center mb-2 bg-slate-900/70 border border-slate-800 px-3 py-1.5 rounded-xl text-xs">
+          <div class="flex items-center space-x-2">
+            <span id="turn-dot" class="w-3.5 h-3.5 rounded-full bg-white border border-slate-400"></span>
+            <span id="turn-indicator" class="text-xs font-bold text-slate-200">Your Turn (White)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="eval-score" class="font-mono text-xs font-bold text-amber-400 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-lg">+0.0</span>
+            <span class="text-[10px] text-slate-400 font-mono">Stockfish Max</span>
+          </div>
+        </div>
+
+        <div class="board-coord-container">
+          <div id="rank-labels" class="board-rank-labels">
+            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div id="practice-board" class="w-full aspect-square rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+          <div id="file-labels" class="board-file-labels">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+
+          <!-- RESULT / CONGRATULATIONS POPUP -->
+          <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4 rounded-3xl" style="display: none;">
+            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl text-center max-w-[350px] w-full animate-pop-in relative">
+              <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg bg-emerald-500 text-slate-950">✓</div>
+              <h3 id="popup-title" class="text-base sm:text-lg font-extrabold text-white tracking-wide mb-1.5">Checkmate!</h3>
+              <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4 leading-relaxed">You successfully defeated the engine!</p>
+              <div id="popup-actions" class="flex gap-2">
+                <button onclick="resetCurrentPosition()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Replay</button>
+                <button onclick="exitArena()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Done</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="w-full max-w-[580px] grid grid-cols-3 gap-2 mt-3">
+          <button onclick="resetCurrentPosition()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-2xl text-xs font-semibold active:scale-95">
+            🔄 <span id="restart-btn-label">Restart</span>
+          </button>
+          <button onclick="flipBoard()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-2xl text-xs font-semibold active:scale-95">🔄 Flip Board</button>
+          <button onclick="resignGame()" class="bg-rose-950/40 hover:bg-rose-900/60 border border-rose-900/60 text-rose-300 py-2.5 rounded-2xl text-xs font-semibold active:scale-95">🏳️ Resign</button>
+        </div>
+      </div>
+
+      <!-- RIGHT SIDE INFO & MOVE LIST CARD -->
+      <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-5 sm:p-6 shadow-2xl flex flex-col space-y-4 w-full">
+        <h3 class="text-base sm:text-lg font-extrabold text-white border-b border-slate-800 pb-3 flex items-center justify-between">
+          <span class="flex items-center gap-2">
+            <span>🎯</span>
+            <span id="card-position-name">Practice Goal</span>
+          </span>
+          <span id="arena-level-pill" class="text-xs font-mono font-bold px-2 py-0.5 rounded-md bg-blue-500/20 text-blue-300 border border-blue-500/30">Medium</span>
+        </h3>
+
+        <!-- Description Box -->
+        <div id="arena-description-box" class="p-3.5 bg-slate-950 rounded-2xl border border-slate-800 text-xs text-slate-300 leading-relaxed min-h-[48px] flex items-center">
+          Play against the engine from this position.
+        </div>
+
+        <!-- Video Guide Button (If Available) -->
+        <div id="video-guide-container" class="hidden">
+          <a id="video-guide-link" href="#" target="_blank" class="w-full py-2.5 px-3 bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/30 rounded-xl text-xs font-bold text-indigo-300 flex items-center justify-center gap-2 transition">
+            <i data-lucide="video" class="w-4 h-4"></i> Watch Video Guide
+          </a>
+        </div>
+
+        <!-- Move History Box -->
+        <div class="flex-1 flex flex-col space-y-2">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Game Notation</span>
+          <div id="arena-moves-list" class="p-3 bg-slate-950 rounded-2xl border border-slate-800 text-xs font-mono text-slate-300 h-[220px] overflow-y-auto leading-relaxed flex flex-wrap gap-1 content-start">
+            <span class="text-slate-600 italic">Game started. Make your first move!</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- PROMOTION MODAL -->
+  <div id="promotion-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4" style="display: none;">
+    <div class="bg-slate-900 border border-slate-800 max-w-xs w-full rounded-2xl p-5 shadow-2xl text-center relative animate-pop-in">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-sm font-bold text-white">Pawn Promotion</h3>
+        <button onclick="cancelPromotion()" class="text-slate-400 hover:text-white text-xs font-bold p-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-3">Select piece to promote:</p>
+      <div class="grid grid-cols-2 gap-2.5">
+        <button data-piece="q" class="promo-choice-btn flex flex-col items-center justify-center p-2.5 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-3xl mb-0.5 text-slate-200">♕</span>
+          <span class="text-xs font-bold text-slate-300">Queen (Q)</span>
+        </button>
+        <button data-piece="n" class="promo-choice-btn flex flex-col items-center justify-center p-2.5 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-3xl mb-0.5 text-slate-200">♘</span>
+          <span class="text-xs font-bold text-slate-300">Knight (N)</span>
+        </button>
+        <button data-piece="r" class="promo-choice-btn flex flex-col items-center justify-center p-2.5 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-3xl mb-0.5 text-slate-200">♖</span>
+          <span class="text-xs font-bold text-slate-300">Rook (R)</span>
+        </button>
+        <button data-piece="b" class="promo-choice-btn flex flex-col items-center justify-center p-2.5 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-3xl mb-0.5 text-slate-200">♗</span>
+          <span class="text-xs font-bold text-slate-300">Bishop (B)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    }) : null;
+
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png';
+    const DEFAULT_TIMERS_SEC = [120, 90, 60, 30, 20]; // 2m, 1.5m, 1m, 30s, 20s
+    const ENGINE_CLOCK_SEC = 300; // 5 minutes for engine across all 5 conditions
+
+    // =========================================================================
+    // AUTHENTICATION & WIX SESSION RESTORE (MATCHES COMPUTER V1.8)
+    // =========================================================================
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !(stu.id || stu.student_id)) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = {
+                  id: parsed.id || parsed.student_id,
+                  student_id: parsed.student_id || parsed.id,
+                  f_name: parsed.f_name || parsed.name || 'Student',
+                  l_name: parsed.l_name || ''
+                };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      const resolvedId = stu ? String(stu.id || stu.student_id || '').trim() : '';
+      if (resolvedId && !['STU-PLAYER', 'STU-TEST', 'STU-STUDENT'].includes(resolvedId)) {
+        stu.id = resolvedId;
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(stu)); } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    let currentStudent = getAuthenticatedStudent();
+    let ACTIVE_STUDENT_ID = currentStudent ? String(currentStudent.student_id || currentStudent.id).trim() : null;
+    let portalInitialized = false;
+
+    function initAuthenticatedPracticePortal() {
+      if (!currentStudent || !currentStudent.id) return;
+      ACTIVE_STUDENT_ID = String(currentStudent.student_id || currentStudent.id).trim();
+      $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+
+      if (!portalInitialized) {
+        portalInitialized = true;
+        loadLocalProgress();
+        initStockfish();
+        fetchStudentActivityAndPositions();
+
+        if (supabaseClient) {
+          try {
+            supabaseClient
+              .channel('realtime:practice_positions_student')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'practice_positions' }, () => {
+                fetchPositions();
+              })
+              .subscribe();
+          } catch(e) {}
+        }
+
+        try {
+          const bc = new BroadcastChannel('gambit_practice_sync');
+          bc.onmessage = () => { fetchPositions(); };
+        } catch(e) {}
+      }
+    }
+
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        const resolvedId = String(s.id || s.student_id || '').trim();
+        if (!resolvedId || ['STU-PLAYER', 'STU-TEST', 'STU-STUDENT'].includes(resolvedId)) return;
+
+        currentStudent = {
+          id: resolvedId,
+          student_id: String(s.student_id || resolvedId),
+          f_name: s.f_name || s.name || 'Student',
+          l_name: s.l_name || ''
+        };
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent)); } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        initAuthenticatedPracticePortal();
+      }
+    });
+
+    function logoutStudent() {
+      try {
+        localStorage.removeItem('gambit_current_student');
+      } catch(e) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'STUDENT_LOGGED_OUT' }, '*');
+      }
+      window.top.location.replace('https://www.gambitchessacademy.com/students-portal');
+    }
+
+    function navTo(page) {
+      let targetPath = (page === 'hub')
+        ? '/students-portal'
+        : ((page === 'blindfold') ? '/blind-fold-games' : `/students-portal-${page}`);
+      let targetUrl = `https://www.gambitchessacademy.com${targetPath}`;
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'NAVIGATE', url: targetPath, page: page }, '*');
+      }
+      window.top.location.href = targetUrl;
+    }
+
+    const state = {
+      allPositions: [],
+      filteredPositions: [],
+      selectedCategory: null,
+      activePosition: null,
+      game: new Chess(),
+      board: null,
+      playerColor: 'white',
+      stockfishWorker: null,
+      isEngineThinking: false,
+      engineMoveTimer: null,
+      sessionVersion: 0,
+      selectedSquare: null,
+      lastTapHandledTime: 0,
+      lastTapWasTouch: false,
+      lastEngineMove: null,
+      pendingPromotion: null,
+      moveHistory: [],
+      generatedVariationsMap: {},
+
+      // 5-Round Timed Challenge & Mastery State
+      progressMap: {}, // { [posId]: { completedRounds: 0..5, mastered: boolean } }
+      currentChallengeRound: 1, // 1 to 5
+      challengeRoundActive: false,
+      challengeEnded: false,
+      clockRunning: false,
+      clockInterval: null,
+      lastClockTick: 0,
+      studentTimeMs: 120000,
+      engineTimeMs: ENGINE_CLOCK_SEC * 1000
+    };
+
+    function showToast(msg, type = 'info') {
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      $('#toast-container').append(toast);
+      setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
+    }
+
+    // =========================================================================
+    // TIMED 5-ROUND CHALLENGE & MASTERY HELPERS
+    // =========================================================================
+    function isTimedChallenge(pos) {
+      if (!pos) return false;
+      if (pos.timed_challenge === true || pos.challenge_mode === 'timed_5') return true;
+      if (Array.isArray(pos.tags)) {
+        return pos.tags.some(t => ['5x-timed', 'timed-challenge', 'timed5'].includes(String(t).trim().toLowerCase()));
+      }
+      return false;
+    }
+
+    function getChallengeTimers(pos) {
+      if (pos && Array.isArray(pos.timer_schedule) && pos.timer_schedule.length === 5) {
+        return pos.timer_schedule.map(n => Math.max(5, Number(n) || 60));
+      }
+      return [...DEFAULT_TIMERS_SEC];
+    }
+
+    function formatTimeMMSS(ms) {
+      const totalSec = Math.max(0, Math.ceil(ms / 1000));
+      const m = Math.floor(totalSec / 60);
+      const s = totalSec % 60;
+      return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+    }
+
+    function formatShortTimeLabel(sec) {
+      if (sec >= 60) {
+        const m = Math.floor(sec / 60);
+        const s = sec % 60;
+        return s === 0 ? `${m}m` : `${m}m ${s}s`;
+      }
+      return `${sec}s`;
+    }
+
+    function getProgressStorageKey() {
+      return `gca_practice_timed_progress_${ACTIVE_STUDENT_ID || 'anon'}`;
+    }
+
+    function loadLocalProgress() {
+      try {
+        const raw = localStorage.getItem(getProgressStorageKey());
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            state.progressMap = parsed;
+          }
+        }
+      } catch(e) {}
+    }
+
+    function saveLocalProgress() {
+      try {
+        localStorage.setItem(getProgressStorageKey(), JSON.stringify(state.progressMap));
+      } catch(e) {}
+    }
+
+    function getPositionProgress(posId) {
+      if (!state.progressMap[posId]) {
+        state.progressMap[posId] = { completedRounds: 0, mastered: false };
+      }
+      return state.progressMap[posId];
+    }
+
+    async function fetchStudentActivityAndPositions() {
+      await fetchStudentMasteryFromSupabase();
+      await fetchPositions();
+    }
+
+    async function fetchStudentMasteryFromSupabase() {
+      if (!supabaseClient || !ACTIVE_STUDENT_ID) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('student_practice_activity')
+          .select('position_id, result')
+          .eq('student_id', ACTIVE_STUDENT_ID);
+
+        if (!error && data) {
+          data.forEach(row => {
+            if (!row.position_id) return;
+            const prog = getPositionProgress(row.position_id);
+            const res = String(row.result || '');
+            if (res === 'Mastered') {
+              prog.mastered = true;
+              prog.completedRounds = 5;
+            } else {
+              const m = res.match(/^Round\s+(\d)\/5\s+Won/i);
+              if (m) {
+                const r = parseInt(m[1], 10);
+                if (r > prog.completedRounds) prog.completedRounds = r;
+                if (prog.completedRounds >= 5) prog.mastered = true;
+              }
+            }
+          });
+          saveLocalProgress();
+        }
+      } catch(e) {
+        console.warn('Could not load student mastery:', e);
+      }
+    }
+
+    function stopAllClocks() {
+      state.clockRunning = false;
+      if (state.clockInterval) {
+        clearInterval(state.clockInterval);
+        state.clockInterval = null;
+      }
+      $('#student-clock-box').removeClass('clock-active-player clock-low-danger');
+      $('#engine-clock-box').removeClass('clock-active-engine');
+    }
+
+    function startChallengeClockLoop() {
+      stopAllClocks();
+      if (!isTimedChallenge(state.activePosition) || state.challengeEnded) return;
+
+      state.clockRunning = true;
+      state.lastClockTick = Date.now();
+      renderChallengeClockUI();
+
+      state.clockInterval = setInterval(() => {
+        if (!state.clockRunning || state.challengeEnded || state.game.game_over()) {
+          return;
+        }
+        const now = Date.now();
+        const delta = Math.max(0, now - state.lastClockTick);
+        state.lastClockTick = now;
+
+        const turnColor = state.game.turn() === 'w' ? 'white' : 'black';
+        const isStudentTurnClock = (turnColor === state.playerColor);
+
+        if (isStudentTurnClock) {
+          state.studentTimeMs = Math.max(0, state.studentTimeMs - delta);
+          renderChallengeClockUI();
+          if (state.studentTimeMs <= 0) {
+            handleStudentTimeout();
+          }
+        } else {
+          state.engineTimeMs = Math.max(0, state.engineTimeMs - delta);
+          renderChallengeClockUI();
+          if (state.engineTimeMs <= 0) {
+            handleEngineTimeout();
+          }
+        }
+      }, 100);
+    }
+
+    function renderChallengeClockUI() {
+      const pos = state.activePosition;
+      if (!isTimedChallenge(pos)) return;
+
+      const timers = getChallengeTimers(pos);
+      const roundIdx = state.currentChallengeRound;
+
+      $('#challenge-round-label').text(`Round ${roundIdx} of 5`);
+      $('#student-clock-round-sub').text(`Round ${roundIdx}/5`);
+      $('#student-clock-display').text(formatTimeMMSS(state.studentTimeMs));
+      $('#engine-clock-display').text(formatTimeMMSS(state.engineTimeMs));
+
+      const turnColor = state.game.turn() === 'w' ? 'white' : 'black';
+      const isStudentTurnClock = state.clockRunning && !state.challengeEnded && (turnColor === state.playerColor);
+      const isEngineTurnClock = state.clockRunning && !state.challengeEnded && (turnColor !== state.playerColor);
+
+      const stuBox = $('#student-clock-box').removeClass('clock-active-player clock-low-danger');
+      const engBox = $('#engine-clock-box').removeClass('clock-active-engine');
+
+      if (isStudentTurnClock) {
+        if (state.studentTimeMs <= 10000) {
+          stuBox.addClass('clock-low-danger');
+        } else {
+          stuBox.addClass('clock-active-player');
+        }
+      } else if (isEngineTurnClock) {
+        engBox.addClass('clock-active-engine');
+      }
+
+      // Render 5 step pills
+      const prog = getPositionProgress(pos.id);
+      const pillsEl = $('#challenge-step-pills').empty();
+      for (let i = 1; i <= 5; i++) {
+        const sec = timers[i - 1];
+        const isDone = i < roundIdx || (prog.mastered && roundIdx > 5);
+        const isCurrent = i === roundIdx && !state.challengeEnded;
+        const isRoundJustWon = state.challengeEnded && i === roundIdx && state.lastRoundWon;
+
+        let cls = 'bg-slate-950 border-slate-800 text-slate-500';
+        let prefix = `#${i}`;
+        if (isDone || isRoundJustWon) {
+          cls = 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300';
+          prefix = `✓ #${i}`;
+        } else if (isCurrent) {
+          cls = 'bg-amber-400/20 border-amber-400 text-amber-300 shadow';
+          prefix = `▶ #${i}`;
+        }
+
+        pillsEl.append(`
+          <div class="px-1.5 py-1.5 rounded-xl border text-center font-mono text-[10px] font-bold ${cls}">
+            <div>${prefix}</div>
+            <div class="text-[9px] opacity-80">${formatShortTimeLabel(sec)}</div>
+          </div>
+        `);
+      }
+
+      // Mastered badge in arena header
+      if (prog.mastered) {
+        $('#arena-mastered-badge').removeClass('hidden');
+      } else {
+        $('#arena-mastered-badge').addClass('hidden');
+      }
+    }
+
+    function showChallengeIntroModal() {
+      const pos = state.activePosition;
+      if (!pos || !isTimedChallenge(pos)) return;
+
+      const timers = getChallengeTimers(pos);
+      const prog = getPositionProgress(pos.id);
+      const roundNum = state.currentChallengeRound;
+      const roundSec = timers[roundNum - 1];
+
+      $('#intro-rounds-preview').html(timers.map((sec, idx) => {
+        const r = idx + 1;
+        const done = !prog.mastered && r < roundNum;
+        const active = r === roundNum;
+        let boxCls = 'bg-slate-950 border-slate-800 text-slate-400';
+        if (done) boxCls = 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300';
+        else if (active) boxCls = 'bg-amber-400/20 border-amber-400 text-amber-300';
+
+        return `
+          <div class="p-1.5 rounded-xl border ${boxCls} text-center">
+            <div class="font-bold">#${r}</div>
+            <div class="text-[10px]">${formatShortTimeLabel(sec)}</div>
+          </div>
+        `;
+      }).join(''));
+
+      if (prog.mastered) {
+        $('#intro-mastered-banner').removeClass('hidden');
+        $('#intro-modal-msg').html('You already mastered this puzzle! You can solve all <b class="text-amber-400">5 timed rounds</b> again for extra practice.');
+        $('#intro-start-btn').text(`Practice Again: Round 1 (${formatTimeMMSS(timers[0] * 1000)}) ▶`);
+      } else {
+        $('#intro-mastered-banner').addClass('hidden');
+        if (roundNum === 1) {
+          $('#intro-modal-msg').html('To master this puzzle, you must solve it <b class="text-amber-400">5 times</b>. Each round, your timer gets faster!');
+          $('#intro-start-btn').text(`Start Round 1 (${formatTimeMMSS(roundSec * 1000)}) ▶`);
+        } else {
+          $('#intro-modal-msg').html(`You have solved <b class="text-emerald-400">${roundNum - 1} of 5</b> rounds! Keep going to master this puzzle.`);
+          $('#intro-start-btn').text(`Continue Round ${roundNum} (${formatTimeMMSS(roundSec * 1000)}) ▶`);
+        }
+      }
+
+      $('#challenge-intro-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function startChallengeFromIntro() {
+      $('#challenge-intro-overlay').addClass('hidden').css('display', 'none');
+      startChallengeClockLoop();
+    }
+
+    function handleStudentTimeout() {
+      stopAllClocks();
+      cancelPendingEngine();
+      cancelPromotion();
+      clearSelection();
+      state.challengeEnded = true;
+      state.lastRoundWon = false;
+
+      const timers = getChallengeTimers(state.activePosition);
+      const sec = timers[state.currentChallengeRound - 1];
+
+      showPopup(
+        '⌛',
+        `Time's Up! (Round ${state.currentChallengeRound}/5)`,
+        `Your ${formatShortTimeLabel(sec)} clock ran out. Don't worry — click below to retry Round ${state.currentChallengeRound}!`,
+        'bg-rose-500 text-white',
+        `<button onclick="retryCurrentChallengeRound()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Retry Round ${state.currentChallengeRound} (${formatTimeMMSS(sec * 1000)})</button>
+         <button onclick="exitArena()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Exit</button>`
+      );
+    }
+
+    function handleEngineTimeout() {
+      stopAllClocks();
+      cancelPendingEngine();
+      cancelPromotion();
+      clearSelection();
+      handleTimedRoundWin('The engine ran out of its 5:00 time!');
+    }
+
+    function handleTimedRoundWin(winReasonText = 'You successfully solved the position!') {
+      stopAllClocks();
+      state.challengeEnded = true;
+      state.lastRoundWon = true;
+
+      const pos = state.activePosition;
+      const roundDone = state.currentChallengeRound;
+      const prog = getPositionProgress(pos.id);
+
+      if (!prog.mastered && roundDone > prog.completedRounds) {
+        prog.completedRounds = roundDone;
+      }
+
+      recordActivityToSupabase(`Round ${roundDone}/5 Won`);
+
+      if (roundDone >= 5) {
+        prog.completedRounds = 5;
+        prog.mastered = true;
+        saveLocalProgress();
+        recordActivityToSupabase('Mastered');
+        renderChallengeClockUI();
+
+        showPopup(
+          '🏆',
+          'Congratulations! Puzzle Mastered!',
+          `Amazing! You solved this puzzle all 5 times! It is now marked as Mastered. You can practice it again anytime.`,
+          'bg-emerald-500 text-slate-950',
+          `<button onclick="replayMasteredChallenge()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Practice Again</button>
+           <button onclick="exitArena()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Done</button>`
+        );
+      } else {
+        saveLocalProgress();
+        renderChallengeClockUI();
+
+        const nextRound = roundDone + 1;
+        const timers = getChallengeTimers(pos);
+        const nextSec = timers[nextRound - 1];
+
+        showPopup(
+          '🎉',
+          `Congratulations! Round ${roundDone} of 5 Complete!`,
+          `${winReasonText} Next up: Round ${nextRound} with ${formatShortTimeLabel(nextSec)} on your timer!`,
+          'bg-emerald-500 text-slate-950',
+          `<button onclick="advanceToNextChallengeRound()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Start Round ${nextRound} (${formatTimeMMSS(nextSec * 1000)}) ➔</button>
+           <button onclick="exitArena()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Exit</button>`
+        );
+      }
+    }
+
+    function retryCurrentChallengeRound() {
+      setupArenaBoard(true);
+    }
+
+    function advanceToNextChallengeRound() {
+      if (state.currentChallengeRound < 5) {
+        state.currentChallengeRound++;
+      }
+      setupArenaBoard(true);
+    }
+
+    function replayMasteredChallenge() {
+      state.currentChallengeRound = 1;
+      setupArenaBoard(true);
+    }
+
+    // =========================================================================
+    // SMART RANDOMIZER ENGINE: SAME PIECES & TURNS, ZERO ILLEGALITIES
+    // =========================================================================
+    function parsePiecesFromFen(fen) {
+      const parts = fen.split(' ');
+      const rows = parts[0].split('/');
+      const pieces = [];
+
+      for (let r = 0; r < 8; r++) {
+        let f = 0;
+        for (let char of rows[r]) {
+          if (!isNaN(char)) {
+            f += parseInt(char, 10);
+          } else {
+            const color = (char === char.toUpperCase()) ? 'w' : 'b';
+            pieces.push({ type: char.toLowerCase(), color });
+            f++;
+          }
+        }
+      }
+      return { pieces, turn: parts[1] || 'w' };
+    }
+
+    function generateRandomLegalFen(baseFen, maxAttempts = 150) {
+      const { pieces, turn } = parsePiecesFromFen(baseFen);
+      const allSquares = [];
+      const files = ['a','b','c','d','e','f','g','h'];
+      for (let r = 1; r <= 8; r++) {
+        for (let f of files) {
+          allSquares.push(`${f}${r}`);
+        }
+      }
+
+      for (let attempt = 0; attempt < maxAttempts; attempt++) {
+        const testGame = new Chess();
+        testGame.clear();
+
+        const otherPieces = pieces.filter(p => p.type !== 'k');
+        const availableSquares = [...allSquares].sort(() => Math.random() - 0.5);
+
+        const wkSq = availableSquares.pop();
+        testGame.put({ type: 'k', color: 'w' }, wkSq);
+
+        const wkFile = wkSq.charCodeAt(0) - 97;
+        const wkRank = parseInt(wkSq[1], 10);
+
+        let bkSq = null;
+        for (let i = availableSquares.length - 1; i >= 0; i--) {
+          const sq = availableSquares[i];
+          const f = sq.charCodeAt(0) - 97;
+          const r = parseInt(sq[1], 10);
+          if (Math.abs(wkFile - f) > 1 || Math.abs(wkRank - r) > 1) {
+            bkSq = availableSquares.splice(i, 1)[0];
+            break;
+          }
+        }
+        if (!bkSq) continue;
+        testGame.put({ type: 'k', color: 'b' }, bkSq);
+
+        let placementFailed = false;
+        for (let p of otherPieces) {
+          let chosenSq = null;
+          for (let i = availableSquares.length - 1; i >= 0; i--) {
+            const sq = availableSquares[i];
+            const rank = parseInt(sq[1], 10);
+            if (p.type === 'p' && (rank === 1 || rank === 8)) {
+              continue;
+            }
+            chosenSq = availableSquares.splice(i, 1)[0];
+            break;
+          }
+          if (!chosenSq) {
+            placementFailed = true;
+            break;
+          }
+          testGame.put({ type: p.type, color: p.color }, chosenSq);
+        }
+
+        if (placementFailed) continue;
+
+        const candidateFen = testGame.fen().split(' ')[0] + ` ${turn} - - 0 1`;
+        
+        try {
+          const validator = new Chess(candidateFen);
+          const opponentColor = turn === 'w' ? 'b' : 'w';
+          const oppTest = new Chess(testGame.fen().split(' ')[0] + ` ${opponentColor} - - 0 1`);
+          if (oppTest.in_check()) continue;
+
+          if (validator.game_over() || validator.in_checkmate() || validator.in_stalemate()) continue;
+          if (validator.moves().length < 2) continue;
+
+          return candidateFen;
+        } catch(e) {
+          continue;
+        }
+      }
+
+      return baseFen;
+    }
+
+    // STOCKFISH WEB WORKER
+    function initStockfish() {
+      if (state.stockfishWorker) return;
+      try {
+        const workerScript = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+        const blob = new Blob([workerScript], { type: 'application/javascript' });
+        state.stockfishWorker = new Worker(URL.createObjectURL(blob));
+
+        state.stockfishWorker.onmessage = function(e) {
+          handleEngineMessage(typeof e.data === 'string' ? e.data : '');
+        };
+
+        state.stockfishWorker.postMessage('uci');
+        state.stockfishWorker.postMessage('setoption name Skill Level value 20');
+        state.stockfishWorker.postMessage('isready');
+      } catch(err) {
+        console.warn("Stockfish worker error:", err);
+      }
+    }
+
+    function handleEngineMessage(line) {
+      if (line.includes('score cp')) {
+        const cpMatch = line.match(/score cp (-?\d+)/);
+        if (cpMatch) {
+          let score = (parseInt(cpMatch[1], 10) / 100);
+          if (state.game.turn() === 'b') score = -score;
+          $('#eval-score').text((score >= 0 ? '+' : '') + score.toFixed(1));
+        }
+      } else if (line.includes('score mate')) {
+        const mateMatch = line.match(/score mate (-?\d+)/);
+        if (mateMatch) {
+          let m = parseInt(mateMatch[1], 10);
+          if (state.game.turn() === 'b') m = -m;
+          $('#eval-score').text((m > 0 ? '+M' : '-M') + Math.abs(m));
+        }
+      }
+
+      if (line.startsWith('bestmove') && state.isEngineThinking) {
+        state.isEngineThinking = false;
+        if (state.engineSessionVersion !== state.sessionVersion || isPlayerTurn() || state.game.game_over() || state.challengeEnded) {
+          return;
+        }
+        const match = line.match(/^bestmove\s([a-h][1-8])([a-h][1-8])([qrbn])?/);
+        if (match) {
+          const from = match[1];
+          const to = match[2];
+          const promo = match[3];
+
+          const move = state.game.move({ from, to, promotion: promo });
+          if (move) {
+            state.board.position(state.game.fen(), true);
+            recordMoveInList(move.san);
+            state.lastEngineMove = { from, to };
+            removeHighlights();
+            highlightSquare(from, 'highlight-engine-move');
+            highlightSquare(to, 'highlight-engine-move');
+            checkGameEndConditions();
+          }
+        }
+        updateTurnDisplay();
+        if (isTimedChallenge(state.activePosition)) renderChallengeClockUI();
+      }
+    }
+
+    function triggerEngineMove() {
+      if (!state.stockfishWorker || state.game.game_over() || isPlayerTurn() || state.challengeEnded) return;
+      state.isEngineThinking = true;
+      state.engineSessionVersion = state.sessionVersion;
+      $('#turn-indicator').text('Engine thinking...');
+      $('#turn-dot').css('background-color', state.game.turn() === 'w' ? '#ffffff' : '#1e293b');
+      if (isTimedChallenge(state.activePosition)) renderChallengeClockUI();
+      state.stockfishWorker.postMessage(`position fen ${state.game.fen()}`);
+      state.stockfishWorker.postMessage('go depth 12');
+    }
+
+    // 100% PURE REAL-TIME DYNAMIC FETCH
+    async function fetchPositions() {
+      if (!supabaseClient || !currentStudent || !currentStudent.id) return;
+      try {
+        const { data, error } = await supabaseClient
+          .from('practice_positions')
+          .select('*')
+          .order('order_index', { ascending: true })
+          .order('created_at', { ascending: true });
+
+        if (!error && data) {
+          state.allPositions = data;
+          $('#pos-count-badge').text(`${data.length} Positions`);
+
+          if (!state.selectedCategory && data.length > 0) {
+            state.selectedCategory = (data[0].category || 'General').trim();
+          }
+
+          renderDirectory();
+        }
+      } catch(e) {
+        console.warn(e);
+      }
+    }
+
+    function selectCategory(cat) {
+      state.selectedCategory = cat;
+      renderDirectory();
+    }
+
+    function renderDirectory() {
+      const catCounts = {};
+      const catTiers = {};
+      state.allPositions.forEach(p => {
+        const cat = (p.category || 'General').trim();
+        catCounts[cat] = (catCounts[cat] || 0) + 1;
+        catTiers[cat] = p.level || 'Beginner';
+      });
+
+      const catListEl = $('#category-cards-list').empty();
+      const categories = Object.keys(catCounts);
+
+      if (!categories.length) {
+        catListEl.append('<div class="p-6 text-slate-500 text-xs text-center">No categories created yet.</div>');
+        $('#positions-feed-container').html('<div class="p-12 text-center text-slate-500 text-sm">No practice positions uploaded in Supabase yet.</div>');
+        return;
+      }
+
+      if (!state.selectedCategory || !catCounts[state.selectedCategory]) {
+        state.selectedCategory = categories[0];
+      }
+
+      categories.forEach(cat => {
+        const isSel = (state.selectedCategory === cat);
+        const safeCat = cat.replace(/'/g, "\\'");
+        catListEl.append(`
+          <div onclick="selectCategory('${safeCat}')" class="p-3.5 rounded-2xl border ${isSel ? 'border-amber-400 bg-amber-500/10 shadow-lg' : 'border-slate-800 bg-slate-900'} cursor-pointer hover:border-slate-700 transition select-none">
+            <span class="text-[10px] font-bold text-emerald-400 font-mono">${catTiers[cat]}</span>
+            <h4 class="text-sm font-extrabold text-white mt-0.5">${cat}</h4>
+            <span class="text-xs text-slate-400 font-mono">Positions: ${catCounts[cat]}</span>
+          </div>
+        `);
+      });
+
+      const feedEl = $('#positions-feed-container').empty();
+      const currentPositions = state.allPositions.filter(p => (p.category || 'General').trim() === state.selectedCategory);
+
+      currentPositions.forEach((pos, idx) => {
+        const tagsHtml = (pos.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full border border-slate-700 text-[10px] text-slate-300 font-mono">${t}</span>`).join(' ');
+        const isRandom = (pos.position_mode === 'random');
+        const modeBadge = isRandom 
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">🎲 Dynamic Shuffle</span>' 
+          : '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-400 border border-slate-700">🔒 Fixed Setup</span>';
+
+        const timed = isTimedChallenge(pos);
+        const prog = getPositionProgress(pos.id);
+        let timedBadge = '';
+        let masteredBadge = '';
+        if (timed) {
+          if (prog.mastered) {
+            masteredBadge = '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">🏆 Mastered</span>';
+            timedBadge = '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-400/15 text-amber-300 border border-amber-400/30">⏱️ 5x Challenge</span>';
+          } else {
+            timedBadge = `<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-amber-400/20 text-amber-300 border border-amber-400/40">⏱️ 5x Timed (${prog.completedRounds}/5)</span>`;
+          }
+        }
+
+        feedEl.append(`
+          <div onclick="openArena('${pos.id}')" class="p-4 bg-slate-900 border ${prog.mastered ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-indigo-500 rounded-3xl flex flex-col sm:flex-row items-center gap-4 cursor-pointer transition shadow-lg group">
+            <div id="mini-board-${idx}" class="w-32 h-32 rounded-xl overflow-hidden border border-slate-800 shrink-0 pointer-events-none"></div>
+            <div class="flex-1 min-w-0">
+              <div class="flex flex-wrap items-center gap-2">
+                <h3 class="text-base font-extrabold text-white group-hover:text-amber-400 transition">${pos.name}</h3>
+                ${masteredBadge}
+              </div>
+              <p class="text-xs text-slate-400 mt-1">${pos.description || 'Play till you win'}</p>
+              <div class="flex flex-wrap items-center gap-2 mt-3">
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">${pos.level}</span>
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Goal: ${pos.goal}</span>
+                ${timedBadge}
+                ${modeBadge}
+                ${tagsHtml}
+              </div>
+            </div>
+            <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition shrink-0">${prog.mastered ? 'Practice Again ➔' : 'Practice ➔'}</button>
+          </div>
+        `);
+
+        setTimeout(() => {
+          Chessboard(`mini-board-${idx}`, {
+            position: pos.fen,
+            showNotation: false,
+            draggable: false,
+            pieceTheme: PIECE_THEME
+          });
+        }, 60);
+      });
+    }
+
+    // ARENA SETUP & GAMEPLAY
+    function openArena(posId) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+
+      const pos = state.allPositions.find(p => p.id === posId);
+      if (!pos) return;
+
+      state.activePosition = pos;
+      $('#directory-screen').addClass('hidden');
+      $('#arena-screen').removeClass('hidden');
+
+      $('#arena-position-title').text(pos.name);
+      $('#card-position-name').text(pos.name);
+      $('#arena-description-box').text(pos.description || 'Play against the engine from this position.');
+      $('#arena-goal-badge').text(`Goal: ${pos.goal}`);
+      $('#arena-level-pill').text(pos.level);
+
+      const isRandom = (pos.position_mode === 'random');
+      $('#arena-mode-badge').text(isRandom ? '🎲 Dynamic Shuffle' : 'Fixed Setup');
+      $('#restart-btn-label').text(isRandom ? 'New Setup' : 'Restart');
+
+      if (pos.video_url) {
+        $('#video-guide-container').removeClass('hidden');
+        $('#video-guide-link').attr('href', pos.video_url);
+      } else {
+        $('#video-guide-container').addClass('hidden');
+      }
+
+      if (isTimedChallenge(pos)) {
+        const prog = getPositionProgress(pos.id);
+        state.currentChallengeRound = prog.mastered ? 1 : Math.min(5, (prog.completedRounds || 0) + 1);
+        $('#timed-challenge-panel').removeClass('hidden');
+        setupArenaBoard(false); // Set up board & timers without ticking yet
+        showChallengeIntroModal(); // Show simple English startup notice
+      } else {
+        $('#timed-challenge-panel').addClass('hidden');
+        $('#arena-mastered-badge').addClass('hidden');
+        setupArenaBoard(false);
+      }
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function cancelPendingEngine() {
+      if (state.engineMoveTimer) {
+        clearTimeout(state.engineMoveTimer);
+        state.engineMoveTimer = null;
+      }
+      if (state.isEngineThinking && state.stockfishWorker) {
+        try { state.stockfishWorker.postMessage('stop'); } catch(e) {}
+      }
+      state.isEngineThinking = false;
+      state.sessionVersion++;
+    }
+
+    function exitArena() {
+      stopAllClocks();
+      cancelPendingEngine();
+      clearSelection();
+      cancelPromotion();
+      $('#challenge-intro-overlay').addClass('hidden').css('display', 'none');
+      $('#arena-screen').addClass('hidden');
+      $('#directory-screen').removeClass('hidden');
+      dismissPopup();
+      renderDirectory();
+    }
+
+    function resetCurrentPosition() {
+      if (!state.activePosition) return;
+      if (isTimedChallenge(state.activePosition)) {
+        const introOpen = !$('#challenge-intro-overlay').hasClass('hidden');
+        setupArenaBoard(!introOpen);
+      } else {
+        setupArenaBoard(false);
+      }
+    }
+
+    function setupArenaBoard(autoStartClock = false) {
+      if (!state.activePosition) return;
+      stopAllClocks();
+      cancelPendingEngine();
+      dismissPopup();
+      state.pendingPromotion = null;
+      $('#promotion-modal').addClass('hidden').css('display', 'none');
+      state.lastEngineMove = null;
+      state.challengeEnded = false;
+      state.lastRoundWon = false;
+      clearSelection();
+      removeHighlights();
+
+      let fenToPlay = state.activePosition.fen;
+
+      if (state.activePosition.position_mode === 'random') {
+        const posId = state.activePosition.id;
+        if (!state.generatedVariationsMap[posId]) {
+          state.generatedVariationsMap[posId] = new Set();
+        }
+
+        let newFen = null;
+        for (let tries = 0; tries < 20; tries++) {
+          const candidate = generateRandomLegalFen(state.activePosition.fen);
+          if (!state.generatedVariationsMap[posId].has(candidate)) {
+            newFen = candidate;
+            state.generatedVariationsMap[posId].add(candidate);
+            break;
+          }
+        }
+        fenToPlay = newFen || generateRandomLegalFen(state.activePosition.fen);
+
+        if (state.generatedVariationsMap[posId].size >= 15) {
+          state.generatedVariationsMap[posId].clear();
+        }
+      }
+
+      state.game = new Chess(fenToPlay);
+      state.moveHistory = [];
+      $('#eval-score').text('+0.0');
+      $('#arena-moves-list').html('<span class="text-slate-600 italic">Game started. Make your first move!</span>');
+
+      const sideToMove = state.game.turn() === 'w' ? 'white' : 'black';
+      state.playerColor = sideToMove;
+
+      updateCoordinates(state.playerColor);
+
+      if (!state.board) {
+        state.board = Chessboard('practice-board', {
+          position: fenToPlay,
+          orientation: state.playerColor,
+          draggable: true,
+          showNotation: false,
+          pieceTheme: PIECE_THEME,
+          onDragStart: (source, piece) => {
+            if (!isPlayerTurn()) return false;
+            if ((state.game.turn() === 'w' && piece.search(/^b/) !== -1) || (state.game.turn() === 'b' && piece.search(/^w/) !== -1)) {
+              return false;
+            }
+          },
+          onDrop: (source, target) => {
+            state.lastTapHandledTime = Date.now();
+            state.lastTapWasTouch = false;
+
+            if (source === target || target === 'offboard') {
+              handleSquareTap(source);
+              return 'snapback';
+            }
+
+            if (isPromotionMove(source, target)) {
+              state.pendingPromotion = { source, target };
+              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+              return 'snapback';
+            }
+
+            clearSelection();
+            return handlePlayerMove(source, target, null);
+          },
+          onSnapEnd: () => {
+            if (state.board) state.board.position(state.game.fen(), false);
+            reapplyHighlights();
+          },
+          onSnapbackEnd: () => reapplyHighlights()
+        });
+      } else {
+        state.board.orientation(state.playerColor);
+        state.board.position(fenToPlay, false);
+      }
+
+      updateTurnDisplay();
+
+      if (isTimedChallenge(state.activePosition)) {
+        const timers = getChallengeTimers(state.activePosition);
+        const roundSec = timers[state.currentChallengeRound - 1] || 120;
+        state.studentTimeMs = roundSec * 1000;
+        state.engineTimeMs = ENGINE_CLOCK_SEC * 1000;
+        renderChallengeClockUI();
+        if (autoStartClock) {
+          startChallengeClockLoop();
+        }
+      }
+
+      setTimeout(() => { if (state.board) state.board.resize(); }, 120);
+    }
+
+    function isPlayerTurn() {
+      if (state.game.game_over() || state.isEngineThinking || state.challengeEnded) return false;
+      if (isTimedChallenge(state.activePosition) && !state.clockRunning) return false;
+      const turnColor = state.game.turn() === 'w' ? 'white' : 'black';
+      return turnColor === state.playerColor;
+    }
+
+    function isPromotionMove(source, target) {
+      const piece = state.game.get(source);
+      if (!piece || piece.type !== 'p') return false;
+      const moves = state.game.moves({ square: source, verbose: true });
+      return moves.some(m => m.to === target && (m.flags.includes('p') || m.flags.includes('cp')));
+    }
+
+    function handleSquareTap(sq) {
+      if (!isPlayerTurn()) return;
+      const piece = state.game.get(sq);
+
+      if (!state.selectedSquare) {
+        if (piece && piece.color === state.game.turn()) selectSquare(sq);
+        return;
+      }
+      if (state.selectedSquare === sq) { clearSelection(); return; }
+      if (piece && piece.color === state.game.turn()) { selectSquare(sq); return; }
+
+      const moves = state.game.moves({ square: state.selectedSquare, verbose: true });
+      const targetMove = moves.find(m => m.to === sq);
+
+      if (targetMove) {
+        const src = state.selectedSquare;
+        clearSelection();
+
+        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
+          state.pendingPromotion = { source: src, target: sq };
+          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          handlePlayerMove(src, sq, null);
+        }
+      } else {
+        clearSelection();
+      }
+    }
+
+    function cancelPromotion() {
+      state.pendingPromotion = null;
+      $('#promotion-modal').addClass('hidden').css('display', 'none');
+      if (state.board) state.board.position(state.game.fen(), false);
+      reapplyHighlights();
+    }
+
+    function handlePlayerMove(from, to, promo = null) {
+      if (!isPlayerTurn()) return 'snapback';
+      const cleanPromo = promo ? promo.toLowerCase() : 'q';
+      const move = state.game.move({ from, to, promotion: cleanPromo });
+      if (!move) {
+        if (state.board) state.board.position(state.game.fen(), false);
+        return 'snapback';
+      }
+
+      if (state.board) state.board.position(state.game.fen(), false);
+      recordMoveInList(move.san);
+      state.lastEngineMove = null;
+      clearSelection();
+      removeHighlights();
+      updateTurnDisplay();
+      if (isTimedChallenge(state.activePosition)) renderChallengeClockUI();
+
+      if (!checkGameEndConditions()) {
+        const activeVer = state.sessionVersion;
+        state.engineMoveTimer = setTimeout(() => {
+          if (state.sessionVersion === activeVer) {
+            triggerEngineMove();
+          }
+        }, 400);
+      }
+      return null;
+    }
+
+    function recordMoveInList(san) {
+      state.moveHistory.push(san);
+      let html = '';
+      state.moveHistory.forEach((m, idx) => {
+        if (idx % 2 === 0) {
+          html += `<span class="text-slate-500 font-bold mr-1">${Math.floor(idx / 2) + 1}.</span>`;
+        }
+        html += `<span class="px-1.5 py-0.5 rounded bg-slate-900 border border-slate-800 font-bold text-white mr-1.5">${m}</span>`;
+      });
+      const listEl = $('#arena-moves-list');
+      listEl.html(html);
+      listEl.scrollTop(listEl[0].scrollHeight);
+    }
+
+    function checkGameEndConditions() {
+      const timed = isTimedChallenge(state.activePosition);
+
+      if (state.game.in_checkmate()) {
+        clearSelection();
+        const isPlayerWinner = state.game.turn() !== (state.playerColor === 'white' ? 'w' : 'b');
+
+        if (timed) {
+          if (isPlayerWinner) {
+            handleTimedRoundWin('You checkmated the engine!');
+          } else {
+            stopAllClocks();
+            state.challengeEnded = true;
+            state.lastRoundWon = false;
+            showPopup(
+              '✕',
+              'Checkmate!',
+              `The engine won Round ${state.currentChallengeRound}/5. Try Round ${state.currentChallengeRound} again!`,
+              'bg-rose-500 text-white',
+              `<button onclick="retryCurrentChallengeRound()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Retry Round ${state.currentChallengeRound}</button>
+               <button onclick="exitArena()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Exit</button>`
+            );
+          }
+          return true;
+        }
+
+        if (isPlayerWinner) {
+          recordActivityToSupabase('Won');
+          showPopup('🏆', 'Victory!', 'You successfully checkmated the engine!', 'bg-emerald-500 text-slate-950');
+        } else {
+          showPopup('✕', 'Checkmate!', 'The engine won. Try calculating another setup!', 'bg-rose-500 text-white');
+        }
+        return true;
+      }
+
+      if (state.game.in_stalemate() || state.game.in_draw()) {
+        clearSelection();
+        const goalIsDraw = state.activePosition && state.activePosition.goal.toLowerCase() === 'draw';
+
+        if (timed) {
+          if (goalIsDraw) {
+            handleTimedRoundWin('You secured the draw!');
+          } else {
+            stopAllClocks();
+            state.challengeEnded = true;
+            state.lastRoundWon = false;
+            showPopup(
+              '🤝',
+              'Drawn Position',
+              `The game ended in a draw, but the goal is to Win! Try Round ${state.currentChallengeRound} again.`,
+              'bg-amber-400 text-blue-950',
+              `<button onclick="retryCurrentChallengeRound()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Retry Round ${state.currentChallengeRound}</button>
+               <button onclick="exitArena()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Exit</button>`
+            );
+          }
+          return true;
+        }
+
+        if (goalIsDraw) {
+          recordActivityToSupabase('Drawn');
+          showPopup('✓', 'Goal Achieved!', 'You successfully secured the draw!', 'bg-emerald-500 text-slate-950');
+        } else {
+          showPopup('🤝', 'Drawn Position', 'Game ended in a draw.', 'bg-amber-400 text-blue-950');
+        }
+        return true;
+      }
+
+      return false;
+    }
+
+    async function recordActivityToSupabase(res) {
+      if (!supabaseClient || !state.activePosition || !ACTIVE_STUDENT_ID) return;
+      try {
+        await supabaseClient.from('student_practice_activity').insert([{
+          student_id: ACTIVE_STUDENT_ID,
+          position_id: state.activePosition.id,
+          position_name: state.activePosition.name,
+          category: state.activePosition.category,
+          result: res
+        }]);
+      } catch(e) {}
+    }
+
+    function resignGame() {
+      if (state.game.game_over() || state.challengeEnded) return;
+      stopAllClocks();
+      cancelPendingEngine();
+      clearSelection();
+      if (isTimedChallenge(state.activePosition)) {
+        state.challengeEnded = true;
+        state.lastRoundWon = false;
+        showPopup(
+          '🏳️',
+          'Resigned',
+          `You resigned Round ${state.currentChallengeRound}/5.`,
+          'bg-slate-700 text-white',
+          `<button onclick="retryCurrentChallengeRound()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Retry Round ${state.currentChallengeRound}</button>
+           <button onclick="exitArena()" class="px-4 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Exit</button>`
+        );
+      } else {
+        showPopup('🏳️', 'Resigned', 'You resigned the game against the engine.', 'bg-slate-700 text-white');
+      }
+    }
+
+    function showPopup(icon, title, desc, iconBg, customActionsHtml = null) {
+      $('#popup-icon-container').html(icon).attr('class', `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg ${iconBg}`);
+      $('#popup-title').text(title);
+      $('#popup-desc').text(desc);
+      if (customActionsHtml) {
+        $('#popup-actions').html(customActionsHtml);
+      } else {
+        $('#popup-actions').html(`
+          <button onclick="resetCurrentPosition()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold py-2.5 rounded-xl text-xs">Replay</button>
+          <button onclick="exitArena()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-2.5 rounded-xl text-xs">Done</button>
+        `);
+      }
+      $('#board-popup-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissPopup() {
+      $('#board-popup-overlay').addClass('hidden').css('display', 'none');
+    }
+
+    function updateTurnDisplay() {
+      const turn = state.game.turn();
+      const isPlayer = (turn === 'w' && state.playerColor === 'white') || (turn === 'b' && state.playerColor === 'black');
+      $('#turn-indicator').text(isPlayer ? `Your Turn (${state.playerColor.toUpperCase()})` : 'Engine to Move');
+      $('#turn-dot').css('background-color', turn === 'w' ? '#ffffff' : '#1e293b');
+    }
+
+    function flipBoard() {
+      if (!state.board) return;
+      const newOrientation = state.board.flip();
+      clearSelection();
+      updateCoordinates(newOrientation || state.board.orientation());
+      reapplyHighlights();
+    }
+
+    function updateCoordinates(orient) {
+      if (orient === 'black') {
+        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
+        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
+      } else {
+        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
+        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
+      }
+    }
+
+    function removeHighlights() {
+      $('#practice-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-engine-move');
+    }
+
+    function removeSelectionHighlights() {
+      $('#practice-board .square-55d63').removeClass('highlight-selected highlight-hint');
+    }
+
+    function highlightSquare(sq, cls) {
+      $(`#practice-board .square-${sq}`).addClass(cls);
+    }
+
+    function reapplyHighlights() {
+      if (state.lastEngineMove) {
+        highlightSquare(state.lastEngineMove.from, 'highlight-engine-move');
+        highlightSquare(state.lastEngineMove.to, 'highlight-engine-move');
+      }
+      if (!state.selectedSquare) return;
+      highlightSquare(state.selectedSquare, 'highlight-selected');
+      const moves = state.game.moves({ square: state.selectedSquare, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function selectSquare(sq) {
+      removeSelectionHighlights();
+      state.selectedSquare = sq;
+      highlightSquare(sq, 'highlight-selected');
+      const moves = state.game.moves({ square: sq, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function clearSelection() {
+      state.selectedSquare = null;
+      removeSelectionHighlights();
+      if (state.lastEngineMove) {
+        highlightSquare(state.lastEngineMove.from, 'highlight-engine-move');
+        highlightSquare(state.lastEngineMove.to, 'highlight-engine-move');
+      }
+    }
+
+    $(document).ready(() => {
+      lucide.createIcons();
+
+      // Piece image fallback handler for Practice Board & Mini-Boards
+      $('#practice-board, #positions-feed-container').on('error', 'img', function() {
+        const src = $(this).attr('src');
+        if (src && !$(this).data('fallback-tried')) {
+          $(this).data('fallback-tried', true);
+          const piece = src.substring(src.lastIndexOf('/') + 1);
+          $(this).attr('src', 'https://raw.githubusercontent.com/oakmac/chessboardjs/master/website/img/chesspieces/wikipedia/' + piece);
+        }
+      });
+
+      // Responsive ResizeObserver for Wix iFrames & Mobile viewports
+      if (window.ResizeObserver) {
+        const boardEl = document.getElementById('practice-board');
+        if (boardEl) {
+          const ro = new ResizeObserver(() => {
+            if (state.board) {
+              state.board.resize();
+              reapplyHighlights();
+            }
+          });
+          ro.observe(boardEl);
+        }
+      }
+
+      $(window).on('resize orientationchange', () => {
+        setTimeout(() => {
+          if (state.board) {
+            state.board.resize();
+            reapplyHighlights();
+          }
+        }, 150);
+      });
+
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+        }
+      } else {
+        initAuthenticatedPracticePortal();
+      }
+
+      $('.promo-choice-btn').on('click', function() {
+        const piece = $(this).attr('data-piece');
+        $('#promotion-modal').addClass('hidden').css('display', 'none');
+        if (state.pendingPromotion) {
+          const { source, target } = state.pendingPromotion;
+          state.pendingPromotion = null;
+          handlePlayerMove(source, target, piece);
+          if (state.board) state.board.position(state.game.fen(), false);
+        }
+      });
+
+      // Touch + Click-to-Move handlers (identical to Puzzles V3.3)
+      let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
+
+      $('#practice-board').on('touchstart', function(e) {
+        const t = e.originalEvent.touches[0];
+        touchStartX = t.clientX; touchStartY = t.clientY; touchStartTime = Date.now();
+      });
+
+      $('#practice-board').on('touchend', function(e) {
+        const t = e.originalEvent.changedTouches[0];
+        const dist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY);
+        const duration = Date.now() - touchStartTime;
+
+        if (dist < 12 && duration < 400) {
+          const el = document.elementFromPoint(t.clientX, t.clientY);
+          if (!el) return;
+          const sqEl = $(el).closest('.square-55d63');
+          if (sqEl.length) {
+            const sq = sqEl.attr('data-square');
+            if (sq) {
+              state.lastTapHandledTime = Date.now();
+              state.lastTapWasTouch = true;
+              handleSquareTap(sq);
+            }
+          }
+        }
+      });
+
+      $('#practice-board').on('click', '.square-55d63', function(e) {
+        const elapsed = Date.now() - (state.lastTapHandledTime || 0);
+        if (state.lastTapWasTouch && elapsed < 450) return;
+        if (!state.lastTapWasTouch && elapsed < 80) return;
+        const sq = $(this).attr('data-square') || $(e.target).closest('.square-55d63').attr('data-square');
+        if (sq) handleSquareTap(sq);
+      });
+    });
+  </script>
+</body>
+</html>

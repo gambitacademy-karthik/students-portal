@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Blindfold Chess Memory - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    // Address Bar Cleaner
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="preconnect" href="https://jchcpqbekeimcdpjlmvi.supabase.co" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .board-coord-container {
+      position: relative;
+      padding: 16px 16px 28px 28px;
+      background-color: #0f172a;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.85);
+      width: 100%;
+      max-width: 580px;
+    }
+
+    #board-grid {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      grid-template-rows: repeat(8, 1fr);
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      overflow: hidden;
+      border-radius: 0.85rem;
+      border: 1px solid rgba(51, 65, 85, 0.6);
+      box-shadow: inset 0 2px 4px 0 rgba(0, 0, 0, 0.4);
+    }
+
+    .board-file-labels {
+      display: flex;
+      justify-content: space-around;
+      position: absolute;
+      bottom: 7px;
+      left: 28px;
+      right: 16px;
+      color: #94a3b8;
+      font-size: 14px;
+      font-weight: 800;
+      font-family: monospace;
+      text-transform: uppercase;
+      pointer-events: none;
+    }
+
+    .board-rank-labels {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-around;
+      position: absolute;
+      top: 16px;
+      bottom: 28px;
+      left: 8px;
+      width: 14px;
+      color: #94a3b8;
+      font-size: 14px;
+      font-weight: 800;
+      font-family: monospace;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .square-cell {
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      touch-action: manipulation;
+      user-select: none;
+      transition: background-color 0.12s ease;
+    }
+
+    .square-cell img {
+      width: 90%;
+      height: 90%;
+      object-fit: contain;
+      pointer-events: none;
+      filter: drop-shadow(0 3px 4px rgba(0, 0, 0, 0.5));
+    }
+
+    .highlight-correct {
+      background-color: rgba(16, 185, 129, 0.85) !important;
+      box-shadow: inset 0 0 0 4px #10b981 !important;
+    }
+
+    .highlight-wrong {
+      background-color: rgba(239, 68, 68, 0.85) !important;
+      box-shadow: inset 0 0 0 4px #ef4444 !important;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in { animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.75); }
+      50% { box-shadow: 0 0 0 10px rgba(245, 158, 11, 0); }
+    }
+    .timer-pulse { animation: pulseGlow 1.5s infinite; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH REQUIRED / LOGIN GATE MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to access the Blindfold Memory training arena.</p>
+      <button onclick="window.top.location.href='https://www.gambitchessacademy.com/students-portal'" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3 w-full">
+    <div class="max-w-5xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div onclick="navToHub()" class="flex items-center space-x-3 cursor-pointer group">
+        <div class="bg-gradient-to-tr from-amber-500 to-amber-300 text-slate-950 p-2.5 rounded-2xl font-bold shadow-md text-lg group-hover:scale-105 transition-transform">🧠</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide flex items-center gap-2">
+            Blindfold Memory Arena
+            <span class="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-full font-mono font-bold">10-TASK CHALLENGE</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-slate-200 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="navToHub()" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Student Portal
+        </button>
+        <span id="cloud-badge" class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-xl text-xs font-mono font-bold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="cloud-status-text">Cloud Live</span>
+        </span>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <main class="max-w-5xl mx-auto w-full px-3 sm:px-6 py-5 flex-1 flex flex-col items-center">
+    <div class="w-full max-w-[580px] bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-2xl shadow-xl mb-4">
+      <div class="flex items-center justify-between mb-3 pb-2.5 border-b border-slate-800 text-xs">
+        <div class="flex items-center gap-2">
+          <span id="task-progress-badge" class="text-xs font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2.5 py-0.5 rounded-lg">
+            Task 1 of 10
+          </span>
+          <span id="puzzle-source-title" class="font-bold text-slate-300 truncate max-w-[200px] sm:max-w-[280px]">Loading Cloud Puzzles...</span>
+        </div>
+        <span id="chances-badge" class="text-[11px] font-mono font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2.5 py-0.5 rounded-lg">
+          Chances: 5 / 5
+        </span>
+      </div>
+
+      <div class="flex items-center justify-between gap-3">
+        <div>
+          <div id="question-text" class="text-base sm:text-lg font-black text-white">Memorizing Position...</div>
+          <div id="sub-info" class="text-xs sm:text-sm text-slate-400 mt-1">Take a mental snapshot of all piece coordinates.</div>
+        </div>
+        <div id="timer-badge" class="hidden shrink-0 px-3.5 py-2 rounded-xl text-sm font-black font-mono bg-amber-400 text-slate-950 timer-pulse shadow-lg">
+          10s
+        </div>
+      </div>
+    </div>
+
+    <!-- CHESSBOARD ARENA -->
+    <div class="board-coord-container">
+      <div class="board-rank-labels">
+        <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+      </div>
+      <div id="board-grid"></div>
+      <div class="board-file-labels">
+        <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+      </div>
+
+      <!-- OVERLAY MODAL -->
+      <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[3px] z-40 hidden flex items-center justify-center p-4 rounded-3xl" style="display: none;">
+        <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl text-center max-w-[320px] w-full animate-pop-in relative">
+          <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg bg-amber-400 text-blue-950">
+            🧠
+          </div>
+          <h3 id="popup-title" class="text-lg font-black text-white tracking-wide mb-1">Get Ready!</h3>
+          <p id="popup-desc" class="text-xs text-slate-300 font-medium leading-relaxed mb-4">Board will be displayed for 10 seconds.<br>Memorize the pieces!</p>
+          <button id="popup-action-btn" onclick="dismissPopup()" class="w-full bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-3 rounded-xl text-xs sm:text-sm transition active:scale-95 shadow-md">
+            Start Memorizing (10s)
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- FEEDBACK BANNER -->
+    <div id="feedback-banner" class="w-full max-w-[580px] mt-4 min-h-[58px] rounded-2xl border border-slate-800 bg-slate-900 p-3.5 text-sm sm:text-base font-extrabold text-center flex items-center justify-center transition-all duration-300 opacity-0 shadow-2xl">
+    </div>
+  </main>
+
+  <!-- COMPLETION MODAL -->
+  <div id="completion-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 hidden flex items-center justify-center p-4" style="display: none;">
+    <div class="bg-slate-900 border border-amber-400/40 max-w-md w-full rounded-3xl p-7 shadow-2xl text-center animate-pop-in relative">
+      <div class="w-20 h-20 bg-gradient-to-tr from-amber-500 to-amber-300 text-blue-950 rounded-3xl flex items-center justify-center text-4xl font-black mx-auto mb-4 shadow-xl">
+        🏆
+      </div>
+      <h2 class="text-xl sm:text-2xl font-black text-white mb-2 tracking-wide">
+        Sensational Achievement!
+      </h2>
+      <p class="text-sm text-slate-300 leading-relaxed mb-4">
+        Thank you for training with the <b class="text-amber-400">Blindfold Memory Arena</b>! You have completed all <b class="text-amber-400">10 Tactical Tasks</b> today with outstanding dedication.
+      </p>
+      
+      <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 mb-5 text-xs text-slate-400">
+        <p class="font-bold text-slate-200 mb-1">Your chess visualization &amp; board recall are sharper than ever!</p>
+        <p>Rerouting to student portal in <span id="redirect-countdown" class="text-amber-400 font-mono font-bold text-sm">4</span> seconds...</p>
+      </div>
+
+      <button onclick="navToHub()" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-xl text-sm shadow-xl transition active:scale-95 flex items-center justify-center gap-2">
+        <span>Go to Student Portal Now</span> ➔
+      </button>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'sb_publishable_gDSJPSUvkkUg3l8qvo25iQ_AUnFkOxB';
+    
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    }) : null;
+
+    let currentStudent = null;
+
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !stu.id) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = { id: parsed.id || parsed.student_id, f_name: parsed.f_name || parsed.name || 'Student', l_name: parsed.l_name || '' };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (stu && stu.id && stu.id !== 'STU-PLAYER' && stu.id !== 'STU-TEST') {
+        try {
+          localStorage.setItem('gambit_current_student', JSON.stringify(stu));
+        } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    currentStudent = getAuthenticatedStudent();
+
+    // Listen for message from Wix parent window
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        currentStudent = { id: String(s.id), f_name: s.f_name, l_name: s.l_name };
+        try {
+          localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent));
+        } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+        loadCloudPositions().then(() => startRound());
+      }
+    });
+
+    if (!currentStudent || !currentStudent.id) {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+      });
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+      }
+    } else {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+      });
+    }
+
+    function navToHub() {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'NAVIGATE', url: '/students-portal', page: 'hub' }, '*');
+      }
+      window.top.location.href = 'https://www.gambitchessacademy.com/students-portal';
+    }
+
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png';
+
+    const pieceNames = {
+      'K': 'White King', 'Q': 'White Queen', 'R': 'White Rook', 'B': 'White Bishop', 'N': 'White Knight',
+      'k': 'Black King', 'q': 'Black Queen', 'r': 'Black Rook', 'b': 'Black Bishop', 'n': 'Black Knight'
+    };
+
+    const targetablePieces = ['K', 'Q', 'R', 'B', 'N', 'k', 'q', 'r', 'b', 'n'];
+
+    const successPraise = [
+      "🌟 Brilliant! Grandmaster-level recall!",
+      "🔥 Outstanding memory! You nailed it!",
+      "👑 Superb tactical visualization! Spot on!",
+      "⚡ Laser-sharp vision! Exact square!",
+      "🎯 Incredible focus! Perfect hit!",
+      "🏆 Magnificent! Top-tier chess memory!"
+    ];
+
+    const errorPrompts = [
+      "Not quite there, picture the board in your mind!",
+      "Oops! That's not the right square. Try again!",
+      "Think back to the 10 seconds snapshot! Tap again.",
+      "Close! Give it another shot."
+    ];
+
+    const offlinePool = [
+      { title: "Curriculum Tactics #1", fen: "r1bqk2r/pppp1ppp/2n5/4p3/1bB1n3/5N2/PPPP1PPP/RNBQR1K1 w kq - 0 6" },
+      { title: "Tactics Day 1 #4", fen: "r1bqkb1r/pppp1ppp/2n5/4p3/2B1n3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5" },
+      { title: "Clearance Study #3", fen: "r1bqk2r/pppp1ppp/2n5/2b1p3/1PB1n3/5N2/P1PP1PPP/RNBQR1K1 b kq - 0 6" },
+      { title: "Decoying Checkmate #2", fen: "rnbqk2r/pppp1ppp/5n2/4p3/1b1PP3/2N5/PPP2PPP/R1BQKB1R b KQkq - 0 5" }
+    ];
+
+    const state = {
+      puzzleQueue: [],
+      currentBoardState: {},
+      targetSquare: null,
+      targetPieceCode: null,
+      targetPieceName: "",
+      chancesLeft: 5,
+      isClickable: false,
+      timerInterval: null,
+      completedSums: 0,
+      totalGoal: 10
+    };
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function extractFensFromPgn(pgnText, defaultName = "Puzzle") {
+      const list = [];
+      if (!pgnText) return list;
+      const games = pgnText.split(/(?=\[(?:Event|FEN)\s+)/i).filter(g => g.trim().length > 0);
+      games.forEach((gameStr, idx) => {
+        const fenMatch = gameStr.match(/\[FEN\s+["']([^"']+)["']/i);
+        const eventMatch = gameStr.match(/\[Event\s+["']([^"']+)["']/i);
+        const title = eventMatch ? eventMatch[1].replace(/["']/g, '') : `${defaultName} #${idx + 1}`;
+        if (fenMatch) {
+          let fen = fenMatch[1].trim();
+          const parts = fen.split(' ');
+          if (parts.length === 4) fen += ' 0 1';
+          list.push({ title, fen });
+        }
+      });
+      return list;
+    }
+
+    async function loadCloudPositions() {
+      const gathered = [];
+      if (supabaseClient) {
+        try {
+          const [studiesRes, puzzlesRes] = await Promise.all([
+            supabaseClient.from('studies').select('title, pgn_text').limit(150),
+            supabaseClient.from('puzzles').select('title, pgn_text').limit(150)
+          ]);
+
+          (studiesRes.data || []).forEach(row => {
+            if (row.pgn_text) gathered.push(...extractFensFromPgn(row.pgn_text, row.title || 'Study'));
+          });
+
+          (puzzlesRes.data || []).forEach(row => {
+            if (row.pgn_text) gathered.push(...extractFensFromPgn(row.pgn_text, row.title || 'Puzzle'));
+          });
+
+          if (gathered.length > 0) {
+            state.puzzleQueue = shuffle(gathered);
+            $('#cloud-status-text').text(`Cloud Synced (${gathered.length} Puzzles)`);
+            return;
+          }
+        } catch (err) {}
+      }
+      state.puzzleQueue = shuffle([...offlinePool]);
+      $('#cloud-status-text').text("Offline Pool Loaded");
+    }
+
+    function getNextPuzzle() {
+      if (state.puzzleQueue.length === 0) state.puzzleQueue = shuffle([...offlinePool]);
+      return state.puzzleQueue.pop();
+    }
+
+    function parseFenPosition(fen) {
+      const parts = fen.split(" ")[0].split("/");
+      const board = {};
+      for (let r = 0; r < 8; r++) {
+        let fileIdx = 0;
+        const rankNum = 8 - r;
+        for (let char of parts[r]) {
+          if (isNaN(char)) {
+            const file = String.fromCharCode(97 + fileIdx);
+            board[file + rankNum] = char;
+            fileIdx++;
+          } else {
+            fileIdx += parseInt(char, 10);
+          }
+        }
+      }
+      return board;
+    }
+
+    function getPieceImgUrl(char) {
+      const colorPrefix = (char === char.toUpperCase()) ? 'w' : 'b';
+      const type = char.toUpperCase();
+      return PIECE_THEME.replace('{piece}', colorPrefix + type);
+    }
+
+    function buildBoardUI() {
+      const grid = $('#board-grid').empty();
+      for (let r = 8; r >= 1; r--) {
+        for (let c = 0; c < 8; c++) {
+          const file = String.fromCharCode(97 + c);
+          const sqKey = file + r;
+          const isLight = (r + c) % 2 === 0;
+          const cell = $(`<div class="square-cell ${isLight ? 'white-1e1d7' : 'black-3c85d'}" data-square="${sqKey}"></div>`);
+          cell.on('click', () => handleCellClick(sqKey));
+          grid.append(cell);
+        }
+      }
+    }
+
+    function renderPieces(visible) {
+      $('.square-cell').each(function() {
+        const sq = $(this).attr('data-square');
+        $(this).removeClass('highlight-correct highlight-wrong').empty();
+        if (visible && state.currentBoardState[sq]) {
+          const char = state.currentBoardState[sq];
+          const img = $(`<img src="${getPieceImgUrl(char)}" alt="${char}" />`);
+          $(this).append(img);
+        }
+      });
+    }
+
+    function showBanner(text, type) {
+      const banner = $('#feedback-banner');
+      banner.removeClass('border-emerald-500/50 bg-emerald-950/90 text-emerald-300 border-rose-500/50 bg-rose-950/90 text-rose-300 shadow-emerald-900/30 shadow-rose-900/30');
+      if (type === 'success') {
+        banner.addClass('border-emerald-500/50 bg-emerald-950/90 text-emerald-300 shadow-emerald-900/30');
+      } else {
+        banner.addClass('border-rose-500/50 bg-rose-950/90 text-rose-300 shadow-rose-900/30');
+      }
+      banner.html(text).removeClass('opacity-0').addClass('opacity-100');
+    }
+
+    function hideBanner() {
+      $('#feedback-banner').removeClass('opacity-100').addClass('opacity-0').empty();
+    }
+
+    function showPopup(icon, title, desc, btnText) {
+      $('#popup-icon-container').text(icon);
+      $('#popup-title').text(title);
+      $('#popup-desc').html(desc);
+      $('#popup-action-btn').text(btnText);
+      $('#board-popup-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissPopup() {
+      $('#board-popup-overlay').addClass('hidden').css('display', 'none');
+      beginMemorizeCountdown();
+    }
+
+    function startRound() {
+      if (state.completedSums >= state.totalGoal) {
+        triggerCompletionModal();
+        return;
+      }
+
+      if (state.timerInterval) clearInterval(state.timerInterval);
+      state.isClickable = false;
+      state.chancesLeft = 5;
+      hideBanner();
+      
+      $('#task-progress-badge').text(`Task ${state.completedSums + 1} of ${state.totalGoal}`);
+      $('#chances-badge').text('Chances: 5 / 5');
+      $('#timer-badge').addClass('hidden');
+
+      const puzzle = getNextPuzzle();
+      $('#puzzle-source-title').text(puzzle.title || "Curriculum Puzzle");
+      state.currentBoardState = parseFenPosition(puzzle.fen);
+
+      const eligible = Object.keys(state.currentBoardState).filter(sq =>
+        targetablePieces.includes(state.currentBoardState[sq])
+      );
+
+      if (eligible.length === 0) {
+        startRound();
+        return;
+      }
+
+      state.targetSquare = eligible[Math.floor(Math.random() * eligible.length)];
+      state.targetPieceCode = state.currentBoardState[state.targetSquare];
+      state.targetPieceName = pieceNames[state.targetPieceCode] || "Piece";
+
+      renderPieces(false);
+      $('#question-text').text("Prepare to Memorize!");
+      $('#sub-info').text("Board will appear for 10 seconds.");
+
+      showPopup('🧠', `Task #${state.completedSums + 1}`, 'Study the tactical position carefully.<br>You have <b>10 seconds</b> before pieces disappear.', 'Start Memorizing (10s)');
+    }
+
+    function beginMemorizeCountdown() {
+      renderPieces(true);
+      let timeLeft = 10;
+      $('#timer-badge').removeClass('hidden').text(`${timeLeft}s`);
+      $('#question-text').text(`Memorize the Position!`);
+      $('#sub-info').text("Take a mental snapshot of where all pieces are located.");
+
+      state.timerInterval = setInterval(() => {
+        timeLeft--;
+        if (timeLeft > 0) {
+          $('#timer-badge').text(`${timeLeft}s`);
+        } else {
+          clearInterval(state.timerInterval);
+          state.timerInterval = null;
+          $('#timer-badge').addClass('hidden');
+          renderPieces(false);
+          $('#question-text').html(`Where was the <b class="text-amber-400 font-black">${state.targetPieceName}</b>?`);
+          $('#sub-info').text(`Touch the correct square on the board. Chances: ${state.chancesLeft} / 5`);
+          state.isClickable = true;
+        }
+      }, 1000);
+    }
+
+    function handleCellClick(sq) {
+      if (!state.isClickable) return;
+      const cell = $(`.square-cell[data-square="${sq}"]`);
+
+      if (sq === state.targetSquare) {
+        state.isClickable = false;
+        cell.addClass('highlight-correct');
+        cell.empty().append(`<img src="${getPieceImgUrl(state.targetPieceCode)}" alt="${state.targetPieceCode}" />`);
+        const praise = successPraise[Math.floor(Math.random() * successPraise.length)];
+        showBanner(`${praise} Square <b>${sq.toUpperCase()}</b> is correct!`, 'success');
+        state.completedSums++;
+        $('#task-progress-badge').text(`Task ${state.completedSums} of ${state.totalGoal} ✓`);
+        setTimeout(() => startRound(), 1400);
+      } else {
+        state.chancesLeft--;
+        cell.addClass('highlight-wrong');
+        setTimeout(() => cell.removeClass('highlight-wrong'), 450);
+
+        if (state.chancesLeft > 0) {
+          const err = errorPrompts[Math.floor(Math.random() * errorPrompts.length)];
+          showBanner(`${err} (${state.chancesLeft} chances remaining)`, 'error');
+          $('#chances-badge').text(`Chances: ${state.chancesLeft} / 5`);
+          $('#sub-info').text(`Find the ${state.targetPieceName}. Chances left: ${state.chancesLeft} / 5`);
+        } else {
+          state.isClickable = false;
+          $('#chances-badge').text('Chances: 0 / 5');
+          showBanner(`Out of chances! The ${state.targetPieceName} was on square ${state.targetSquare.toUpperCase()}.`, 'error');
+          const targetCell = $(`.square-cell[data-square="${state.targetSquare}"]`);
+          targetCell.addClass('highlight-correct').empty().append(`<img src="${getPieceImgUrl(state.targetPieceCode)}" alt="${state.targetPieceCode}" />`);
+          state.completedSums++;
+          setTimeout(() => startRound(), 2400);
+        }
+      }
+    }
+
+    function triggerCompletionModal() {
+      $('#completion-modal').removeClass('hidden').css('display', 'flex');
+      let count = 4;
+      const countInterval = setInterval(() => {
+        count--;
+        if (count > 0) {
+          $('#redirect-countdown').text(count);
+        } else {
+          clearInterval(countInterval);
+          navToHub();
+        }
+      }, 1000);
+    }
+
+    $(document).ready(async () => {
+      if (window.lucide) lucide.createIcons();
+      buildBoardUI();
+      if (currentStudent && currentStudent.id) {
+        await loadCloudPositions();
+        startRound();
+      }
+    });
+  </script>
+</body>
+</html>

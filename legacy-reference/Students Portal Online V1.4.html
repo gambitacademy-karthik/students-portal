@@ -1,0 +1,2317 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play Online - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, sans-serif;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .square-55d63, .piece-417db {
+      cursor: pointer !important;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.65) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
+    .highlight-best { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-blunder { background-color: rgba(239, 68, 68, 0.6) !important; box-shadow: inset 0 0 0 3px #ef4444 !important; }
+
+    .board-coord-container {
+      position: relative;
+      padding: 18px 18px 26px 26px;
+      background-color: #0f172a;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      width: 100%;
+      max-width: 560px;
+    }
+    .board-box { width: 100% !important; aspect-ratio: 1 / 1; }
+    .board-box .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute;
+      bottom: 6px; left: 26px; right: 18px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-transform: uppercase;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute;
+      top: 18px; bottom: 26px; left: 8px; width: 14px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-align: center;
+    }
+
+    /* Vertical Eval Gauge */
+    .eval-gauge-track {
+      width: 24px;
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .eval-gauge-white {
+      background: #f8fafc;
+      width: 100%;
+      transition: height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .eval-gauge-black {
+      background: #0f172a;
+      width: 100%;
+      flex: 1;
+    }
+
+    .seg-btn {
+      flex: 1; text-align: center; padding: 7px 12px; font-weight: 700; font-size: 13px;
+      border: 1px solid #334155; background: #0f172a; color: #cbd5e1; transition: all 0.15s ease;
+    }
+    .seg-btn:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+    .seg-btn:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
+    .seg-btn.active {
+      border-color: #8b5cf6 !important; color: #a78bfa !important; background: #1e1b4b !important;
+      box-shadow: inset 0 0 0 1px #8b5cf6;
+    }
+
+    .clock-display {
+      font-family: monospace; font-size: 28px; font-weight: 900; letter-spacing: 1px;
+      padding: 6px 14px; border-radius: 12px; background: #020617; border: 1px solid #1e293b;
+      color: #94a3b8; transition: all 0.2s ease;
+    }
+    .clock-display.active-clock {
+      color: #f8fafc !important; border-color: #10b981 !important; background: #064e3b !important;
+      box-shadow: 0 0 16px rgba(16, 185, 129, 0.4);
+    }
+    .clock-display.low-time {
+      color: #f8fafc !important; border-color: #ef4444 !important; background: #7f1d1d !important;
+      animation: pulse 1s infinite;
+    }
+
+    #board-popup-overlay.hidden, #promotion-modal.hidden, #active-match-alert-modal.hidden { display: none !important; }
+    @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH GATE MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to challenge fellow students in online live matches.</p>
+      <button onclick="window.top.location.href='https://www.gambitchessacademy.com/students-portal'" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ACTIVE MATCH OVERLAY ALERT MODAL (FULL-SCREEN BLOCKING ALERT) -->
+  <div id="active-match-alert-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl animate-pop-in relative">
+      <div class="w-16 h-16 bg-amber-500/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-500/40 animate-pulse">
+        ⚡
+      </div>
+      <h3 class="text-lg font-extrabold text-white mb-1">Active Online Match in Progress!</h3>
+      <p id="active-modal-match-desc" class="text-xs text-amber-300 mb-6">You have an ongoing match. Would you like to resume where you left off or resign and challenge someone else?</p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="rejoinActiveMatch()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3 px-4 rounded-xl text-xs shadow-lg transition active:scale-95 flex items-center justify-center gap-1.5">
+          <span>Rejoin Match</span> ➔
+        </button>
+        <button onclick="resignAndStartNew()" class="flex-1 bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 font-bold py-3 px-4 rounded-xl text-xs transition active:scale-95">
+          Resign &amp; Close Match
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div onclick="navTo('hub')" class="flex items-center space-x-3 cursor-pointer">
+        <div class="bg-gradient-to-tr from-indigo-600 to-amber-400 text-white p-2.5 rounded-2xl font-bold shadow-md">♟️</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">Play Online Matchmaking</h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-slate-200 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap gap-1">
+        <button onclick="navTo('hub')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🏠 Home</button>
+        <button onclick="navTo('puzzles')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎯 Puzzles</button>
+        <button onclick="navTo('blindfold')" class="px-3 py-1.5 rounded-xl font-bold text-amber-400 hover:text-amber-300 transition">🧠 Blindfold</button>
+        <button onclick="navTo('studies')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
+        <button onclick="navTo('computer')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🤖 vs Computer</button>
+        <button class="px-3 py-1.5 rounded-xl font-bold bg-sky-600 text-white shadow">🌐 Play Online</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="lobby-live-badge" class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-mono font-bold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>⚡ Live Arena</span>
+        </span>
+        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEW -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+    
+    <!-- SCREEN 1: ONLINE LOBBY & HISTORY TABS -->
+    <div id="online-lobby-screen" class="space-y-5">
+      
+      <!-- REJOIN BANNER -->
+      <div id="rejoin-match-banner" class="hidden p-4 rounded-3xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-indigo-950/40 border border-amber-400/40 flex items-center justify-between shadow-2xl">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl animate-bounce">⚡</span>
+          <div>
+            <h4 class="text-sm font-extrabold text-white">Active Match in Progress!</h4>
+            <p id="rejoin-info-text" class="text-xs text-amber-300">You have an ongoing match. Click to resume exactly where you left off!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="rejoinActiveMatch()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-4 py-2 rounded-xl text-xs shadow-md transition active:scale-95 flex items-center gap-1.5">
+            <span>Rejoin Match</span> ➔
+          </button>
+          <button onclick="resignAndStartNew()" class="bg-slate-800 hover:bg-rose-900/50 text-slate-300 hover:text-rose-200 border border-slate-700 px-3 py-2 rounded-xl text-xs font-bold transition">
+            Resign
+          </button>
+        </div>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex gap-2">
+          <button id="tab-btn-active-lobby" onclick="switchLobbyTab('lobby')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-indigo-600 text-white shadow-md transition">
+            🎓 Active Students Online
+          </button>
+          <button id="tab-btn-history" onclick="switchLobbyTab('history')" class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-400 hover:text-white bg-slate-900 border border-slate-800 transition">
+            📜 Game History
+          </button>
+        </div>
+        <span id="online-count" class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2.5 py-1 rounded-full font-mono font-bold">0 Online</span>
+      </div>
+
+      <!-- TAB A: ACTIVE STUDENTS LIST -->
+      <div id="lobby-active-tab" class="bg-slate-900 border border-slate-800 rounded-3xl p-6 shadow-2xl">
+        <div id="online-students-container" class="space-y-3 max-h-[460px] overflow-y-auto pr-1">
+          <div class="text-xs text-slate-500 text-center py-10 flex flex-col items-center gap-2">
+            <span class="w-5 h-5 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin"></span>
+            <span>Connecting to live matchmaking presence...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB B: GAME HISTORY -->
+      <div id="lobby-history-tab" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-3">
+        <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+          <span>📜</span> Past Matches &amp; Analysis
+        </h3>
+        <div id="history-table-container" class="overflow-x-auto max-h-[460px]">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 bg-slate-950/80 sticky top-0 font-bold border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Match</th>
+                <th class="py-2.5 px-3">Result</th>
+                <th class="py-2.5 px-3">Time Control</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-800/60 font-mono">
+              <tr><td colspan="5" class="py-8 text-center text-slate-500">Loading match history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SCREEN 2: LIVE MATCH ARENA -->
+    <div id="online-match-screen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-8 flex flex-col items-center w-full">
+        
+        <!-- Opponent Clock & Profile Bar -->
+        <div class="w-full max-w-[560px] flex justify-between items-center mb-2 bg-slate-900 border border-slate-800 px-4 py-2.5 rounded-2xl shadow">
+          <div class="flex items-center gap-3">
+            <span class="text-3xl">🎓</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 id="opp-name-text" class="text-sm font-bold text-white tracking-wide">Opponent</h4>
+                <span id="opp-material-badge" class="text-[11px] font-mono text-emerald-400 font-bold"></span>
+              </div>
+              <span id="opp-color-text" class="text-[10px] text-slate-400 font-mono">Playing Black</span>
+            </div>
+          </div>
+          <div id="opp-clock" class="clock-display">10:00</div>
+        </div>
+
+        <!-- Board Container with Outside Coordinates -->
+        <div class="board-coord-container">
+          <div id="online-rank-labels" class="board-rank-labels">
+            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div id="online-board" class="board-box rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+          <div id="online-file-labels" class="board-file-labels">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+
+          <!-- Result Popup Overlay -->
+          <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[3px] z-40 hidden items-center justify-center p-4 rounded-3xl" style="display: none;">
+            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl text-center max-w-[300px] w-full animate-pop-in relative">
+              <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg">✓</div>
+              <h3 id="popup-title" class="text-base font-extrabold text-white tracking-wide mb-1">Match Concluded</h3>
+              <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4">Game result message</p>
+              <div class="flex gap-2">
+                <button onclick="leaveOnlineMatch()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Lobby</button>
+                <button id="btn-review-now" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2.5 rounded-xl text-xs transition">Review</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Player Clock & Profile Bar -->
+        <div class="w-full max-w-[560px] flex justify-between items-center mt-2 bg-slate-900 border border-slate-800 px-4 py-2.5 rounded-2xl shadow">
+          <div class="flex items-center gap-3">
+            <span class="text-indigo-400 font-bold text-sm">●</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <span id="player-name-text" class="text-xs sm:text-sm font-bold text-slate-200">You</span>
+                <span id="player-material-badge" class="text-[11px] font-mono text-emerald-400 font-bold"></span>
+              </div>
+              <span id="player-color-text" class="text-[10px] text-slate-400 font-mono">Playing White</span>
+            </div>
+          </div>
+          <div id="player-clock" class="clock-display active-clock">10:00</div>
+        </div>
+
+        <!-- Controls -->
+        <div class="w-full max-w-[560px] grid grid-cols-3 gap-2.5 mt-3">
+          <button id="online-abort-btn" onclick="abortOnlineMatch()" class="bg-amber-600/20 hover:bg-amber-600/30 text-amber-300 border border-amber-500/40 font-bold py-2.5 rounded-xl text-xs transition">⛔ Abort (20s)</button>
+          <button id="online-draw-btn" onclick="offerOnlineDraw()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold py-2.5 rounded-xl text-xs transition">🤝 Draw</button>
+          <button id="online-resign-btn" onclick="resignOnlineMatch()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs shadow transition active:scale-95">Resign</button>
+        </div>
+      </div>
+
+      <!-- Moves Log -->
+      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl flex flex-col h-[560px]">
+        <div class="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
+          <h3 class="text-base font-extrabold text-white">Moves Log</h3>
+          <span id="online-turn-status" class="text-[11px] font-mono text-indigo-400 font-bold">White to Move</span>
+        </div>
+        <div id="online-moves-scroll" class="flex-1 overflow-y-auto pr-1">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 bg-slate-950/80 sticky top-0 font-bold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3 w-10 text-slate-500">#</th>
+                <th class="py-2 px-3 text-slate-300">White</th>
+                <th class="py-2 px-3 text-slate-300">Black</th>
+              </tr>
+            </thead>
+            <tbody id="online-moves-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: UPGRADED LICHESS-STYLE GAME ANALYSIS SCREEN -->
+    <div id="review-screen" class="hidden space-y-4">
+      
+      <!-- Top Bar: Navigation & Analysis Progress Indicator -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 px-5 py-3 rounded-2xl shadow">
+        <div class="flex items-center gap-3">
+          <button onclick="exitReviewToLobby()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition active:scale-95">
+            ❮ Back to Lobby
+          </button>
+          <div>
+            <h3 id="review-match-title" class="text-sm font-extrabold text-white leading-tight">Match Review</h3>
+            <p id="review-match-meta" class="text-[11px] text-slate-400">Deep Engine Analysis</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Request Analysis Button -->
+          <button id="btn-request-analysis" onclick="runQuickAnalysis()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2 rounded-xl text-xs shadow-lg transition active:scale-95 flex items-center gap-1.5">
+            <span>⚡ Request Computer Analysis</span>
+          </button>
+          <!-- Active Progress Box -->
+          <div id="analysis-progress-box" class="hidden flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+            <span class="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></span>
+            <span id="analysis-progress-text" class="text-emerald-400 font-bold">Analyzing 0%...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Analysis Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left: Vertical Gauge + Chessboard + Interactive Advantage Graph -->
+        <div class="lg:col-span-7 flex flex-col items-center w-full space-y-3">
+          
+          <div class="flex items-stretch gap-3 w-full max-w-[560px]">
+            <!-- Lichess Vertical Eval Gauge -->
+            <div class="eval-gauge-track flex flex-col justify-between items-center py-2" title="Engine Evaluation Bar">
+              <span id="gauge-eval-top" class="text-[9px] font-mono font-black text-slate-300 z-10 select-none"></span>
+              <div id="eval-gauge-white-bar" class="eval-gauge-white" style="height: 50%;"></div>
+              <div class="eval-gauge-black"></div>
+              <span id="gauge-eval-bottom" class="text-[9px] font-mono font-black text-slate-300 z-10 select-none">+0.0</span>
+            </div>
+
+            <!-- Board with Coordinates -->
+            <div class="board-coord-container flex-1">
+              <div id="review-rank-labels" class="board-rank-labels">
+                <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+              </div>
+              <div id="review-board" class="board-box rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+              <div id="review-file-labels" class="board-file-labels">
+                <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Move Navigation Buttons -->
+          <div class="w-full max-w-[560px] grid grid-cols-5 gap-2">
+            <button onclick="jumpReviewMove(0)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">|❮</button>
+            <button onclick="stepReviewMove(-1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❮</button>
+            <button onclick="stepReviewMove(1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❯</button>
+            <button onclick="jumpReviewMove(reviewState.movesList.length)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❯|</button>
+            <button onclick="flipReviewBoard()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 py-2.5 rounded-xl text-xs font-bold transition">🔄 Flip</button>
+          </div>
+
+          <!-- Lichess Advantage Graph (Interactive SVG Chart) -->
+          <div class="w-full max-w-[560px] bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-lg">
+            <div class="flex items-center justify-between mb-1.5 px-1">
+              <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">Evaluation Curve</span>
+              <span id="graph-cursor-eval" class="text-[11px] font-mono font-extrabold text-emerald-400">+0.0</span>
+            </div>
+            <div class="relative w-full h-24 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 cursor-pointer" id="eval-graph-container" onclick="handleGraphClick(event)">
+              <svg id="eval-graph-svg" class="w-full h-full" preserveAspectRatio="none"></svg>
+              <!-- Zero line -->
+              <div class="absolute left-0 right-0 top-1/2 border-b border-dashed border-slate-700/60 pointer-events-none"></div>
+              <!-- Vertical cursor line -->
+              <div id="eval-graph-cursor" class="absolute top-0 bottom-0 w-0.5 bg-amber-400 pointer-events-none transition-all" style="left: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Accuracy Report Card + Annotated Moves Log -->
+        <div class="lg:col-span-5 flex flex-col space-y-4">
+          
+          <!-- Lichess Match Accuracy & Stats Card -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl">
+            <div class="grid grid-cols-2 gap-4 pb-3 border-b border-slate-800">
+              <!-- Player Stats -->
+              <div>
+                <div class="flex items-center justify-between">
+                  <span id="stats-player-name" class="text-xs font-extrabold text-white truncate max-w-[110px]">White</span>
+                  <span id="stats-player-acc" class="text-sm font-black font-mono text-emerald-400">--%</span>
+                </div>
+                <div class="mt-2 text-[10px] space-y-1 font-mono text-slate-400">
+                  <div class="flex justify-between"><span>Inaccuracies:</span><span id="stats-player-inacc" class="text-amber-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Mistakes:</span><span id="stats-player-mist" class="text-orange-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Blunders:</span><span id="stats-player-blund" class="text-rose-400 font-bold">0</span></div>
+                  <div class="flex justify-between border-t border-slate-800/80 pt-0.5"><span>ACPL:</span><span id="stats-player-acpl" class="text-slate-200 font-bold">--</span></div>
+                </div>
+              </div>
+
+              <!-- Opponent Stats -->
+              <div class="border-l border-slate-800 pl-4">
+                <div class="flex items-center justify-between">
+                  <span id="stats-opp-name" class="text-xs font-extrabold text-white truncate max-w-[110px]">Black</span>
+                  <span id="stats-opp-acc" class="text-sm font-black font-mono text-emerald-400">--%</span>
+                </div>
+                <div class="mt-2 text-[10px] space-y-1 font-mono text-slate-400">
+                  <div class="flex justify-between"><span>Inaccuracies:</span><span id="stats-opp-inacc" class="text-amber-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Mistakes:</span><span id="stats-opp-mist" class="text-orange-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Blunders:</span><span id="stats-opp-blund" class="text-rose-400 font-bold">0</span></div>
+                  <div class="flex justify-between border-t border-slate-800/80 pt-0.5"><span>ACPL:</span><span id="stats-opp-acpl" class="text-slate-200 font-bold">--</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current Move Detail Box (Alternative Advice) -->
+            <div id="review-move-advice-box" class="mt-3 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+              <div class="flex items-center justify-between">
+                <span id="advice-grade-badge" class="font-bold text-[11px] text-emerald-400">Move Evaluation</span>
+                <span id="advice-eval-text" class="font-mono text-slate-400 font-bold">+0.0</span>
+              </div>
+              <p id="advice-suggestion-text" class="text-[11px] text-slate-300 mt-1">Click "Request Computer Analysis" to calculate accuracy and move qualities.</p>
+            </div>
+          </div>
+
+          <!-- Annotated Moves List -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col h-[380px]">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2 border-b border-slate-800 pb-2">Annotated Move List</h4>
+            <div class="flex-1 overflow-y-auto pr-1 space-y-1 font-mono text-xs" id="review-moves-container"></div>
+            
+            <div class="pt-3 border-t border-slate-800 flex gap-2">
+              <button onclick="copyReviewPGN()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-bold transition">📋 Copy PGN</button>
+              <button onclick="exitReviewToLobby()" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white py-2 rounded-xl text-xs font-bold transition">Done Review</button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- SEND INVITATION MODAL -->
+  <div id="send-invite-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white text-slate-900 w-full max-w-md rounded-3xl p-6 shadow-2xl relative border border-slate-200 animate-pop-in">
+      <div class="flex items-center justify-between pb-3 mb-4 border-b border-slate-100">
+        <h3 class="text-base font-extrabold text-slate-800">Send Invitation</h3>
+        <button onclick="closeInviteModal()" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+      </div>
+
+      <div class="space-y-4 text-xs font-bold text-slate-700">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-semibold">Your color</label>
+          <select id="invite-color-select" class="border border-slate-300 rounded-lg px-3 py-1.5 font-bold text-slate-800 outline-none focus:border-indigo-600">
+            <option value="white">white ♔</option>
+            <option value="black">black ♚</option>
+            <option value="random">random 🎲</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Time Control (in Min)</label>
+          <div class="flex" id="time-min-group">
+            <button type="button" class="seg-btn" data-val="1">1</button>
+            <button type="button" class="seg-btn" data-val="3">3</button>
+            <button type="button" class="seg-btn" data-val="5">5</button>
+            <button type="button" class="seg-btn active" data-val="10">10</button>
+            <button type="button" class="seg-btn" data-val="custom">Custom</button>
+          </div>
+          <input type="number" id="custom-time-min-input" min="1" max="60" value="15" placeholder="Custom mins" class="hidden mt-2 w-full p-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold mb-1.5">Time Increment (in Sec)</label>
+          <div class="flex" id="time-inc-group">
+            <button type="button" class="seg-btn" data-val="0">0</button>
+            <button type="button" class="seg-btn" data-val="1">1</button>
+            <button type="button" class="seg-btn active" data-val="3">3</button>
+            <button type="button" class="seg-btn" data-val="5">5</button>
+            <button type="button" class="seg-btn" data-val="custom">Custom</button>
+          </div>
+          <input type="number" id="custom-time-inc-input" min="0" max="60" value="10" placeholder="Custom inc (sec)" class="hidden mt-2 w-full p-2 border border-slate-300 rounded-lg text-xs" />
+        </div>
+      </div>
+
+      <div class="mt-6 pt-3 border-t border-slate-100 flex gap-2">
+        <button onclick="confirmAndSendInvite()" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-black py-3 rounded-2xl text-xs shadow-md transition active:scale-95">
+          Challenge Student ⚔️
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INCOMING CHALLENGE MODAL -->
+  <div id="online-invite-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-indigo-500/50 rounded-3xl p-6 shadow-2xl text-center max-w-[320px] w-full animate-pop-in">
+      <div class="w-16 h-16 bg-indigo-600 text-white rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg shadow-indigo-600/40">⚔️</div>
+      <h3 class="text-base font-extrabold text-white tracking-wide mb-1">Match Invitation!</h3>
+      <p id="invite-from-text" class="text-xs text-indigo-300 font-medium mb-1">A student challenged you!</p>
+      <div id="invite-details-badge" class="my-3 py-1.5 px-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-amber-300 font-bold">10 min + 3s</div>
+      <div class="flex gap-2">
+        <button id="accept-invite-btn" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition">Accept</button>
+        <button id="reject-invite-btn" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2.5 rounded-xl text-xs transition">Decline</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL PAWN PROMOTION MODAL -->
+  <div id="promotion-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 max-w-xs w-full rounded-2xl p-5 shadow-2xl text-center relative animate-pop-in">
+      <h3 class="text-base font-bold text-white mb-1">Pawn Promotion</h3>
+      <p class="text-xs text-slate-400 mb-4">Select piece to promote:</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button data-piece="q" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200">♕</span><span class="text-xs font-bold text-slate-300">Queen (Q)</span>
+        </button>
+        <button data-piece="n" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200">♘</span><span class="text-xs font-bold text-slate-300">Knight (N)</span>
+        </button>
+        <button data-piece="r" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200">♖</span><span class="text-xs font-bold text-slate-300">Rook (R)</span>
+        </button>
+        <button data-piece="b" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200">♗</span><span class="text-xs font-bold text-slate-300">Bishop (B)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+    const PIECE_THEME = 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png';
+
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !stu.id) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = { id: parsed.id || parsed.student_id, f_name: parsed.f_name || parsed.name || 'Student', l_name: parsed.l_name || '' };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (stu && stu.id && stu.id !== 'STU-PLAYER' && stu.id !== 'STU-TEST') {
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(stu)); } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    let currentStudent = getAuthenticatedStudent();
+
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        currentStudent = { id: String(s.id), f_name: s.f_name, l_name: s.l_name };
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent)); } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+        initOnlinePresence();
+        checkForRejoinableMatch();
+      }
+    });
+
+    if (!currentStudent || !currentStudent.id) {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+      });
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+      }
+    } else {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+      });
+    }
+
+    function logoutStudent() {
+      try {
+        localStorage.removeItem('gambit_current_student');
+        localStorage.removeItem('gambit_active_online_match_id');
+      } catch(e) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'STUDENT_LOGGED_OUT' }, '*');
+      }
+      window.top.location.replace('https://www.gambitchessacademy.com/students-portal');
+    }
+
+    function navTo(page) {
+      let targetPath = (page === 'hub') ? '/students-portal' : ((page === 'blindfold') ? '/blind-fold-games' : `/students-portal-${page}`);
+      window.top.location.href = `https://www.gambitchessacademy.com${targetPath}`;
+    }
+
+    const onlineState = {
+      presenceChannel: null,
+      matchChannel: null,
+      incomingInvite: null,
+      activeMatchId: null,
+      activeMatchData: null,
+      whiteId: null,
+      whiteName: null,
+      blackId: null,
+      blackName: null,
+      game: new Chess(),
+      board: null,
+      myColor: 'w',
+      selectedSquare: null,
+      pendingPromotion: null,
+      abortSeconds: 20,
+      abortInterval: null,
+      firstMoveMade: false,
+      lastInteractionTime: 0,
+      whiteTime: 600,
+      blackTime: 600,
+      incrementSec: 3,
+      clockInterval: null,
+      pendingTargetStudent: null
+    };
+
+    function showToast(msg, type = 'info') {
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      $('#toast-container').append(toast);
+      setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
+    }
+
+    $('#time-min-group .seg-btn').on('click', function() {
+      $('#time-min-group .seg-btn').removeClass('active');
+      $(this).addClass('active');
+      if ($(this).attr('data-val') === 'custom') $('#custom-time-min-input').removeClass('hidden');
+      else $('#custom-time-min-input').addClass('hidden');
+    });
+
+    $('#time-inc-group .seg-btn').on('click', function() {
+      $('#time-inc-group .seg-btn').removeClass('active');
+      $(this).addClass('active');
+      if ($(this).attr('data-val') === 'custom') $('#custom-time-inc-input').removeClass('hidden');
+      else $('#custom-time-inc-input').addClass('hidden');
+    });
+
+    function openInviteModal(targetId, targetName) {
+      if (onlineState.activeMatchData) {
+        $('#active-match-alert-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+      onlineState.pendingTargetStudent = { id: targetId, name: targetName };
+      $('#send-invite-modal').removeClass('hidden').css('display', 'flex');
+    }
+
+    function closeInviteModal() {
+      $('#send-invite-modal').addClass('hidden').css('display', 'none');
+      onlineState.pendingTargetStudent = null;
+    }
+
+    function confirmAndSendInvite() {
+      if (!onlineState.pendingTargetStudent || !currentStudent) return;
+      const target = onlineState.pendingTargetStudent;
+
+      const chosenColor = $('#invite-color-select').val();
+      let hostColorPref = chosenColor;
+      if (hostColorPref === 'random') {
+        hostColorPref = Math.random() < 0.5 ? 'white' : 'black';
+      }
+      const targetColorPref = (hostColorPref === 'white') ? 'black' : 'white';
+
+      let baseMin = 10;
+      const activeMinBtn = $('#time-min-group .seg-btn.active').attr('data-val');
+      if (activeMinBtn === 'custom') baseMin = parseInt($('#custom-time-min-input').val(), 10) || 10;
+      else baseMin = parseInt(activeMinBtn, 10);
+
+      let incSec = 3;
+      const activeIncBtn = $('#time-inc-group .seg-btn.active').attr('data-val');
+      if (activeIncBtn === 'custom') incSec = parseInt($('#custom-time-inc-input').val(), 10) || 0;
+      else incSec = parseInt(activeIncBtn, 10);
+
+      const matchId = `match_${currentStudent.id}_${target.id}_${Date.now()}`;
+      const myName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+
+      onlineState.presenceChannel.send({
+        type: 'broadcast',
+        event: 'challenge-invite',
+        payload: {
+          matchId,
+          fromId: String(currentStudent.id),
+          fromName: myName,
+          toId: target.id,
+          hostColor: hostColorPref,
+          targetColor: targetColorPref,
+          baseMin: baseMin,
+          incSec: incSec
+        }
+      });
+
+      closeInviteModal();
+      showToast(`Invitation sent to ${target.name} (${baseMin}m + ${incSec}s)!`, 'info');
+    }
+
+    function initOnlinePresence() {
+      if (!currentStudent || !currentStudent.id || !supabaseClient) return;
+      const studentId = String(currentStudent.id);
+      const studentName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+
+      if (onlineState.presenceChannel) supabaseClient.removeChannel(onlineState.presenceChannel);
+
+      onlineState.presenceChannel = supabaseClient.channel('gambit-online-arena', {
+        config: { presence: { key: studentId } }
+      });
+
+      onlineState.presenceChannel
+        .on('presence', { event: 'sync' }, () => {
+          renderOnlineStudents(onlineState.presenceChannel.presenceState());
+        })
+        .on('broadcast', { event: 'challenge-invite' }, payload => {
+          const d = payload.payload;
+          if (String(d.toId) === studentId) {
+            onlineState.incomingInvite = d;
+            $('#invite-from-text').text(`${d.fromName} challenged you to a match!`);
+            $('#invite-details-badge').text(`${d.baseMin} min + ${d.incSec}s • Playing as ${d.targetColor}`);
+            $('#online-invite-modal').removeClass('hidden').css('display', 'flex');
+          }
+        })
+        .on('broadcast', { event: 'challenge-accept' }, async payload => {
+          const d = payload.payload;
+          if (String(d.fromId) === studentId) {
+            const hostColor = (d.hostColor === 'black') ? 'b' : 'w';
+            const targetColor = (d.targetColor === 'white') ? 'w' : 'b';
+            const totalSec = d.baseMin * 60;
+
+            const isWhite = (hostColor === 'w');
+            const whiteId = isWhite ? studentId : d.toId;
+            const whiteName = isWhite ? studentName : d.toName;
+            const blackId = isWhite ? d.toId : studentId;
+            const blackName = isWhite ? d.toName : studentName;
+
+            onlineState.whiteId = whiteId;
+            onlineState.whiteName = whiteName;
+            onlineState.blackId = blackId;
+            onlineState.blackName = blackName;
+
+            try {
+              await supabaseClient
+                .from('online_games')
+                .update({ status: 'aborted', result: '*', result_reason: 'Superseded by new match' })
+                .or(`white_id.eq.${whiteId},black_id.eq.${whiteId}`)
+                .eq('status', 'in_progress');
+            } catch(e) {}
+
+            try {
+              await supabaseClient.from('online_games').upsert({
+                id: d.matchId,
+                white_id: whiteId,
+                white_name: whiteName,
+                black_id: blackId,
+                black_name: blackName,
+                time_control: totalSec,
+                increment: d.incSec,
+                white_time_remaining: totalSec,
+                black_time_remaining: totalSec,
+                status: 'in_progress',
+                fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+                pgn: ''
+              }, { onConflict: 'id' });
+            } catch(e) {}
+
+            try { localStorage.setItem('gambit_active_online_match_id', d.matchId); } catch(e) {}
+
+            onlineState.presenceChannel.send({
+              type: 'broadcast',
+              event: 'match-start',
+              payload: {
+                matchId: d.matchId,
+                hostId: studentId,
+                hostName: studentName,
+                targetId: d.toId,
+                targetColor: targetColor,
+                hostColor: hostColor,
+                whiteId: whiteId,
+                whiteName: whiteName,
+                blackId: blackId,
+                blackName: blackName,
+                totalSec: totalSec,
+                incSec: d.incSec
+              }
+            });
+
+            setupMatchArena(d.matchId, hostColor, d.toName, totalSec, totalSec, d.incSec, null, '', false);
+          }
+        })
+        .on('broadcast', { event: 'match-start' }, payload => {
+          const d = payload.payload;
+          if (String(d.targetId) === studentId) {
+            onlineState.whiteId = d.whiteId;
+            onlineState.whiteName = d.whiteName;
+            onlineState.blackId = d.blackId;
+            onlineState.blackName = d.blackName;
+
+            try { localStorage.setItem('gambit_active_online_match_id', d.matchId); } catch(e) {}
+            setupMatchArena(d.matchId, d.targetColor, d.hostName, d.totalSec, d.totalSec, d.incSec, null, '', false);
+          }
+        })
+        .subscribe(async (status) => {
+          if (status === 'SUBSCRIBED') {
+            await broadcastPresenceStatus('Available');
+          }
+        });
+    }
+
+    async function broadcastPresenceStatus(stat) {
+      if (!onlineState.presenceChannel || !currentStudent) return;
+      await onlineState.presenceChannel.track({
+        id: String(currentStudent.id),
+        name: `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student',
+        status: stat,
+        matchId: onlineState.activeMatchId || null,
+        onlineAt: new Date().toISOString()
+      });
+    }
+
+    function renderOnlineStudents(presenceState) {
+      const container = $('#online-students-container').empty();
+      const myId = currentStudent ? String(currentStudent.id) : '';
+      let count = 0;
+
+      Object.keys(presenceState).forEach(key => {
+        const userDatas = presenceState[key];
+        if (userDatas && userDatas.length > 0) {
+          const u = userDatas[0];
+          if (String(u.id) === myId) return;
+          count++;
+
+          const isPlaying = (u.status === 'Playing');
+
+          container.append(`
+            <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between">
+              <div class="flex items-center gap-3">
+                <span class="w-3 h-3 rounded-full ${isPlaying ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}"></span>
+                <div>
+                  <h4 class="text-xs font-bold text-white">${u.name}</h4>
+                  <p class="text-[10px] font-mono font-bold ${isPlaying ? 'text-amber-400' : 'text-emerald-400'}">
+                    ${isPlaying ? '🔴 In Match' : '🟢 Online & Ready'}
+                  </p>
+                </div>
+              </div>
+              <button 
+                onclick="${isPlaying ? '' : `openInviteModal('${u.id}', '${u.name.replace(/'/g, "\\'")}')`}"
+                ${isPlaying ? 'disabled' : ''}
+                class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow ${isPlaying ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700' : 'bg-indigo-600 hover:bg-indigo-500 text-white active:scale-95'}">
+                ${isPlaying ? 'Playing ⚔️' : 'Challenge ⚔️'}
+              </button>
+            </div>
+          `);
+        }
+      });
+
+      $('#online-count').text(`${count} Online`);
+      if (count === 0) {
+        container.html('<div class="text-xs text-slate-500 text-center py-10">No other students online right now. Invite a classmate to log in!</div>');
+      }
+    }
+
+    // CHECK FOR REJOINABLE ACTIVE MATCH (WITH OVERLAY ALERT MODAL)
+    async function checkForRejoinableMatch() {
+      if (!supabaseClient || !currentStudent) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        let activeMatch = null;
+        const storedId = localStorage.getItem('gambit_active_online_match_id');
+
+        if (storedId) {
+          const { data } = await supabaseClient
+            .from('online_games')
+            .select('*')
+            .eq('id', storedId)
+            .eq('status', 'in_progress')
+            .maybeSingle();
+
+          if (data) activeMatch = data;
+        }
+
+        if (!activeMatch) {
+          const { data } = await supabaseClient
+            .from('online_games')
+            .select('*')
+            .or(`white_id.eq.${sId},black_id.eq.${sId}`)
+            .not('id', 'like', 'bot_%')
+            .eq('status', 'in_progress')
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (data) activeMatch = data;
+        }
+
+        if (activeMatch) {
+          onlineState.activeMatchData = activeMatch;
+          try { localStorage.setItem('gambit_active_online_match_id', activeMatch.id); } catch(e) {}
+
+          const isWhite = (String(activeMatch.white_id) === sId);
+          const oppName = isWhite ? activeMatch.black_name : activeMatch.white_name;
+          const cleanMoves = (activeMatch.pgn ? activeMatch.pgn.replace(/\[.*?\]/g, ' ').replace(/\d+\./g, ' ').trim().split(/\s+/).filter(Boolean) : []);
+          const movesText = cleanMoves.length > 0 ? ` (Move ${Math.ceil(cleanMoves.length / 2)})` : '';
+
+          const infoDesc = `Ongoing match against ${oppName}${movesText} (${activeMatch.time_control / 60}m+${activeMatch.increment}s). Resume exactly where you left off or resign to start fresh!`;
+          $('#rejoin-info-text').text(infoDesc);
+          $('#active-modal-match-desc').text(infoDesc);
+          $('#rejoin-match-banner').removeClass('hidden');
+
+          // Display Blocking Overlay Modal
+          $('#active-match-alert-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          $('#rejoin-match-banner').addClass('hidden');
+          $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+        }
+      } catch(e) {}
+    }
+
+    async function resignAndStartNew() {
+      if (onlineState.activeMatchData && supabaseClient) {
+        try {
+          await supabaseClient.from('online_games').update({
+            status: 'completed',
+            result: onlineState.activeMatchData.white_id === String(currentStudent.id) ? '0-1' : '1-0',
+            result_reason: 'Resigned from Lobby'
+          }).eq('id', onlineState.activeMatchData.id);
+        } catch(e) {}
+      }
+      try { localStorage.removeItem('gambit_active_online_match_id'); } catch(e) {}
+      onlineState.activeMatchData = null;
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+      $('#rejoin-match-banner').addClass('hidden');
+      showToast("Previous match resigned. You can now challenge students!", "info");
+      fetchMatchHistory();
+    }
+
+    async function rejoinActiveMatch() {
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+      if (!onlineState.activeMatchData || !currentStudent) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        const { data: d, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .eq('id', onlineState.activeMatchData.id)
+          .single();
+
+        if (error || !d || d.status !== 'in_progress') {
+          showToast("Match has concluded or is no longer active.", "info");
+          $('#rejoin-match-banner').addClass('hidden');
+          try { localStorage.removeItem('gambit_active_online_match_id'); } catch(e) {}
+          return;
+        }
+
+        const isWhite = (String(d.white_id) === sId);
+        const myColor = isWhite ? 'w' : 'b';
+        const oppName = isWhite ? d.black_name : d.white_name;
+
+        onlineState.whiteId = d.white_id;
+        onlineState.whiteName = d.white_name;
+        onlineState.blackId = d.black_id;
+        onlineState.blackName = d.black_name;
+
+        try { localStorage.setItem('gambit_active_online_match_id', d.id); } catch(e) {}
+
+        setupMatchArena(
+          d.id,
+          myColor,
+          oppName,
+          d.white_time_remaining !== undefined ? d.white_time_remaining : d.time_control,
+          d.black_time_remaining !== undefined ? d.black_time_remaining : d.time_control,
+          d.increment || 0,
+          d.fen,
+          d.pgn,
+          true
+        );
+      } catch (err) {
+        showToast("Error restoring match.", "error");
+      }
+    }
+
+    function loadGameIntoChess(targetChess, fen, pgn) {
+      if (pgn && typeof pgn === 'string' && pgn.trim()) {
+        try {
+          targetChess.reset();
+          if (targetChess.load_pgn(pgn) && targetChess.history().length > 0) return true;
+        } catch(e) {}
+
+        try {
+          targetChess.reset();
+          const cleanMoves = pgn
+            .replace(/\[.*?\]/g, ' ')
+            .replace(/\d+\./g, ' ')
+            .replace(/\{.*?\}/g, ' ')
+            .trim()
+            .split(/\s+/)
+            .filter(m => m && m !== '*' && m !== '1-0' && m !== '0-1' && m !== '1/2-1/2');
+
+          for (const san of cleanMoves) {
+            targetChess.move(san);
+          }
+          if (targetChess.history().length > 0) return true;
+        } catch(e) {}
+      }
+
+      if (fen && typeof fen === 'string' && fen !== 'start' && fen.includes('/')) {
+        try {
+          targetChess.reset();
+          targetChess.load(fen);
+          return true;
+        } catch(e) {}
+      }
+
+      return false;
+    }
+
+    async function saveMatchStateToSupabase() {
+      if (!supabaseClient || !onlineState.activeMatchId) return;
+      const updateData = {
+        fen: onlineState.game.fen(),
+        pgn: onlineState.game.pgn(),
+        white_time_remaining: onlineState.whiteTime,
+        black_time_remaining: onlineState.blackTime
+      };
+
+      try {
+        await supabaseClient.from('online_games').update(updateData).eq('id', onlineState.activeMatchId);
+      } catch(e) {}
+    }
+
+    function setupMatchArena(matchId, myColor, oppName, whiteTime, blackTime, incSec, initialFen, initialPgn, isRejoining = false) {
+      dismissGenericPopup();
+      broadcastPresenceStatus('Playing');
+      $('#rejoin-match-banner').addClass('hidden');
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+
+      onlineState.activeMatchId = matchId;
+      onlineState.myColor = myColor;
+      onlineState.whiteTime = (whiteTime !== undefined && whiteTime !== null) ? Number(whiteTime) : 600;
+      onlineState.blackTime = (blackTime !== undefined && blackTime !== null) ? Number(blackTime) : 600;
+      onlineState.incrementSec = Number(incSec) || 0;
+
+      onlineState.game = new Chess();
+      loadGameIntoChess(onlineState.game, initialFen, initialPgn);
+
+      onlineState.firstMoveMade = (onlineState.game.history().length > 0 || isRejoining || (initialFen && !initialFen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')));
+
+      $('#online-lobby-screen').addClass('hidden');
+      $('#review-screen').addClass('hidden');
+      $('#online-match-screen').removeClass('hidden');
+
+      $('#opp-name-text').text(oppName);
+      $('#opp-color-text').text(myColor === 'w' ? 'Playing Black' : 'Playing White');
+
+      const myName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+      $('#player-name-text').text(myName);
+      $('#player-color-text').text(myColor === 'w' ? 'Playing White' : 'Playing Black');
+
+      $('#online-moves-body').empty();
+      rebuildMovesTableFromGame();
+      updateTurnStatusUI();
+      updateMaterialBadge();
+
+      updateCoordinates(myColor === 'w' ? 'white' : 'black');
+      renderClockDisplays();
+      startClocks();
+
+      // Combined Realtime Room + Postgres Changes Listener
+      if (onlineState.matchChannel) supabaseClient.removeChannel(onlineState.matchChannel);
+      onlineState.matchChannel = supabaseClient.channel(`game-room-${matchId}`);
+
+      onlineState.matchChannel
+        // 1. Direct Supabase Realtime Database Sync
+        .on(
+          'postgres_changes',
+          { event: 'UPDATE', schema: 'public', table: 'online_games' },
+          payload => {
+            if (payload && payload.new && payload.new.id === onlineState.activeMatchId) {
+              syncMatchStateFromDb(payload.new);
+            }
+          }
+        )
+        // 2. Instant WebSocket Broadcast
+        .on('broadcast', { event: 'chess-move' }, payload => {
+          applyIncomingMoveData(payload.payload);
+        })
+        .on('broadcast', { event: 'player-rejoined' }, payload => {
+          const data = payload.payload;
+          if (String(data.reconnectedId) !== String(currentStudent.id)) {
+            showToast(`🟢 ${data.reconnectedName} has reconnected!`, 'info');
+            sendStateSyncBroadcast();
+          }
+        })
+        .on('broadcast', { event: 'sync-game-state' }, payload => {
+          applyIncomingMoveData(payload.payload);
+        })
+        .on('broadcast', { event: 'game-abort' }, payload => {
+          concludeGame('aborted', '*', 'Aborted', `${payload.payload.byName} aborted the match.`);
+        })
+        .on('broadcast', { event: 'game-resign' }, payload => {
+          const winResult = onlineState.myColor === 'w' ? '1-0' : '0-1';
+          concludeGame('completed', winResult, 'Resignation', `🏆 ${payload.payload.resignedBy} resigned. You won!`);
+        })
+        .on('broadcast', { event: 'draw-offer' }, () => {
+          if (confirm("Opponent offered a draw. Do you accept?")) {
+            onlineState.matchChannel.send({ type: 'broadcast', event: 'draw-accepted', payload: {} });
+            concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Match drawn by mutual agreement.');
+          } else {
+            onlineState.matchChannel.send({ type: 'broadcast', event: 'draw-declined', payload: {} });
+          }
+        })
+        .on('broadcast', { event: 'draw-accepted' }, () => {
+          concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Draw offer accepted.');
+        })
+        .on('broadcast', { event: 'draw-declined' }, () => {
+          showToast("Opponent declined the draw offer. Play on!", "info");
+        })
+        .subscribe(async (stat) => {
+          if (stat === 'SUBSCRIBED' && isRejoining) {
+            onlineState.matchChannel.send({
+              type: 'broadcast',
+              event: 'player-rejoined',
+              payload: { reconnectedId: String(currentStudent.id), reconnectedName: myName }
+            });
+          }
+        });
+
+      // Initialize Chessboard
+      if (!onlineState.board) {
+        onlineState.board = Chessboard('online-board', {
+          position: onlineState.game.fen(),
+          orientation: myColor === 'w' ? 'white' : 'black',
+          draggable: true,
+          showNotation: false,
+          pieceTheme: PIECE_THEME,
+          onDragStart: (source, piece) => {
+            if (onlineState.game.game_over()) return false;
+            if (myColor === 'w' && piece.search(/^b/) !== -1) return false;
+            if (myColor === 'b' && piece.search(/^w/) !== -1) return false;
+            if (onlineState.game.turn() !== myColor) return false;
+          },
+          onDrop: (source, target) => {
+            onlineState.lastInteractionTime = Date.now();
+            if (source === target || target === 'offboard') {
+              handleOnlineSquareClick(source);
+              return 'snapback';
+            }
+            const moves = onlineState.game.moves({ square: source, verbose: true });
+            const targetMove = moves.find(m => m.to === target);
+            if (!targetMove) return 'snapback';
+
+            if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
+              onlineState.pendingPromotion = { source, target };
+              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+              return 'snapback';
+            }
+            clearOnlineHighlights();
+            const res = executeOnlineMove(source, target, 'q', true);
+            return res ? undefined : 'snapback';
+          },
+          onSnapEnd: () => {
+            if (onlineState.board) onlineState.board.position(onlineState.game.fen(), false);
+          }
+        });
+      } else {
+        onlineState.board.orientation(myColor === 'w' ? 'white' : 'black');
+        onlineState.board.position(onlineState.game.fen(), false);
+      }
+
+      [60, 180, 320].forEach(delay => {
+        setTimeout(() => {
+          if (onlineState.board) {
+            onlineState.board.resize();
+            onlineState.board.position(onlineState.game.fen(), false);
+          }
+        }, delay);
+      });
+
+      if (onlineState.firstMoveMade || isRejoining) {
+        stopAbortTimer();
+      } else {
+        startAbortTimer();
+      }
+    }
+
+    function syncMatchStateFromDb(dbRow) {
+      if (!dbRow || dbRow.id !== onlineState.activeMatchId) return;
+
+      const currentFen = onlineState.game.fen();
+      const incomingFen = dbRow.fen;
+
+      if (incomingFen && incomingFen !== currentFen && incomingFen !== 'start') {
+        const temp = new Chess();
+        if (loadGameIntoChess(temp, dbRow.fen, dbRow.pgn)) {
+          onlineState.game = temp;
+          onlineState.firstMoveMade = true;
+          stopAbortTimer();
+
+          if (dbRow.white_time_remaining !== undefined && dbRow.white_time_remaining !== null) {
+            onlineState.whiteTime = Number(dbRow.white_time_remaining);
+          }
+          if (dbRow.black_time_remaining !== undefined && dbRow.black_time_remaining !== null) {
+            onlineState.blackTime = Number(dbRow.black_time_remaining);
+          }
+
+          $('#online-moves-body').empty();
+          rebuildMovesTableFromGame();
+
+          if (onlineState.board) {
+            onlineState.board.position(onlineState.game.fen(), false);
+          }
+
+          renderClockDisplays();
+          updateTurnStatusUI();
+          updateMaterialBadge();
+          checkOnlineGameResult();
+        }
+      } else {
+        const turn = onlineState.game.turn();
+        if (turn !== onlineState.myColor) {
+          if (turn === 'w' && dbRow.white_time_remaining !== undefined) {
+            const wt = Number(dbRow.white_time_remaining);
+            if (Math.abs(onlineState.whiteTime - wt) > 3) onlineState.whiteTime = wt;
+          } else if (turn === 'b' && dbRow.black_time_remaining !== undefined) {
+            const bt = Number(dbRow.black_time_remaining);
+            if (Math.abs(onlineState.blackTime - bt) > 3) onlineState.blackTime = bt;
+          }
+          renderClockDisplays();
+        }
+      }
+    }
+
+    function applyIncomingMoveData(moveData) {
+      if (!moveData || moveData.matchId !== onlineState.activeMatchId) return;
+      stopAbortTimer();
+
+      let executed = false;
+      if (moveData.move) {
+        const res = onlineState.game.move(moveData.move);
+        if (res) executed = true;
+      }
+      if (!executed && (moveData.pgn || moveData.fen)) {
+        const temp = new Chess();
+        if (loadGameIntoChess(temp, moveData.fen, moveData.pgn)) {
+          onlineState.game = temp;
+          executed = true;
+        }
+      }
+
+      if (moveData.whiteTime !== undefined) onlineState.whiteTime = Number(moveData.whiteTime);
+      if (moveData.blackTime !== undefined) onlineState.blackTime = Number(moveData.blackTime);
+
+      $('#online-moves-body').empty();
+      rebuildMovesTableFromGame();
+
+      if (onlineState.board) onlineState.board.position(onlineState.game.fen(), false);
+      renderClockDisplays();
+      updateMaterialBadge();
+      updateTurnStatusUI();
+
+      checkOnlineGameResult();
+    }
+
+    function sendStateSyncBroadcast() {
+      const payload = {
+        matchId: onlineState.activeMatchId,
+        fen: onlineState.game.fen(),
+        pgn: onlineState.game.pgn(),
+        whiteTime: onlineState.whiteTime,
+        blackTime: onlineState.blackTime
+      };
+
+      if (onlineState.matchChannel) {
+        onlineState.matchChannel.send({ type: 'broadcast', event: 'sync-game-state', payload });
+      }
+    }
+
+    function updateTurnStatusUI() {
+      const isMyTurn = (onlineState.game.turn() === onlineState.myColor);
+      $('#online-turn-status').text(isMyTurn ? 'Your turn to move' : 'Opponent thinking...');
+    }
+
+    function formatTime(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m < 10 ? '0' : ''}${m}:${s < 10 ? '0' : ''}${s}`;
+    }
+
+    function renderClockDisplays() {
+      const isMyTurn = (onlineState.game.turn() === onlineState.myColor);
+      const myTime = (onlineState.myColor === 'w') ? onlineState.whiteTime : onlineState.blackTime;
+      const oppTime = (onlineState.myColor === 'w') ? onlineState.blackTime : onlineState.whiteTime;
+
+      $('#player-clock').text(formatTime(myTime));
+      $('#opp-clock').text(formatTime(oppTime));
+
+      if (isMyTurn) {
+        $('#player-clock').addClass('active-clock');
+        $('#opp-clock').removeClass('active-clock');
+      } else {
+        $('#opp-clock').addClass('active-clock');
+        $('#player-clock').removeClass('active-clock');
+      }
+
+      if (myTime <= 30) $('#player-clock').addClass('low-time');
+      else $('#player-clock').removeClass('low-time');
+
+      if (oppTime <= 30) $('#opp-clock').addClass('low-time');
+      else $('#opp-clock').removeClass('low-time');
+    }
+
+    function startClocks() {
+      if (onlineState.clockInterval) clearInterval(onlineState.clockInterval);
+      onlineState.clockInterval = setInterval(() => {
+        if (!onlineState.firstMoveMade || onlineState.game.game_over()) return;
+
+        const turn = onlineState.game.turn();
+        if (turn === 'w') {
+          onlineState.whiteTime = Math.max(0, onlineState.whiteTime - 1);
+          if (onlineState.whiteTime <= 0) {
+            renderClockDisplays();
+            handleTimeout('w');
+          }
+        } else {
+          onlineState.blackTime = Math.max(0, onlineState.blackTime - 1);
+          if (onlineState.blackTime <= 0) {
+            renderClockDisplays();
+            handleTimeout('b');
+          }
+        }
+        renderClockDisplays();
+      }, 1000);
+    }
+
+    function handleTimeout(flaggedColor) {
+      clearInterval(onlineState.clockInterval);
+      const isMyFlag = (onlineState.myColor === flaggedColor);
+      const winResult = flaggedColor === 'w' ? '0-1' : '1-0';
+      concludeGame(
+        'completed',
+        winResult,
+        'Timeout',
+        isMyFlag ? 'You ran out of time! Opponent wins.' : 'Opponent ran out of time! You win!'
+      );
+    }
+
+    function executeOnlineMove(source, target, promoPiece = 'q', fromDrag = false) {
+      if (onlineState.game.turn() !== onlineState.myColor) return null;
+
+      const move = onlineState.game.move({ from: source, to: target, promotion: promoPiece });
+      if (!move) return null;
+
+      stopAbortTimer();
+
+      if (onlineState.myColor === 'w') onlineState.whiteTime += onlineState.incrementSec;
+      else onlineState.blackTime += onlineState.incrementSec;
+
+      renderClockDisplays();
+      appendMoveToTable('online-moves-body', move, onlineState.game.history().length);
+      if (!fromDrag && onlineState.board) {
+        onlineState.board.position(onlineState.game.fen(), false);
+      }
+
+      updateMaterialBadge();
+      updateTurnStatusUI();
+
+      const movePayload = {
+        matchId: onlineState.activeMatchId,
+        move: { from: source, to: target, promotion: promoPiece, san: move.san },
+        fen: onlineState.game.fen(),
+        pgn: onlineState.game.pgn(),
+        whiteTime: onlineState.whiteTime,
+        blackTime: onlineState.blackTime
+      };
+
+      if (onlineState.matchChannel) {
+        onlineState.matchChannel.send({ type: 'broadcast', event: 'chess-move', payload: movePayload });
+      }
+
+      saveMatchStateToSupabase();
+      checkOnlineGameResult();
+      return move;
+    }
+
+    function updateMaterialBadge() {
+      const b = onlineState.game.board();
+      const vals = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
+      let wScore = 0, bScore = 0;
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const piece = b[r][c];
+          if (!piece) continue;
+          if (piece.color === 'w') wScore += vals[piece.type];
+          else bScore += vals[piece.type];
+        }
+      }
+      const diff = wScore - bScore;
+      if (onlineState.myColor === 'w') {
+        $('#player-material-badge').text(diff > 0 ? `+${diff}` : '');
+        $('#opp-material-badge').text(diff < 0 ? `+${Math.abs(diff)}` : '');
+      } else {
+        $('#player-material-badge').text(diff < 0 ? `+${Math.abs(diff)}` : '');
+        $('#opp-material-badge').text(diff > 0 ? `+${diff}` : '');
+      }
+    }
+
+    function checkOnlineGameResult() {
+      if (onlineState.game.in_checkmate()) {
+        const winnerColor = onlineState.game.turn() === 'w' ? 'b' : 'w';
+        const isMeWinner = (onlineState.myColor === winnerColor);
+        const winResult = winnerColor === 'w' ? '1-0' : '0-1';
+        concludeGame('completed', winResult, 'Checkmate', isMeWinner ? 'Checkmate! You won!' : 'Checkmate! Opponent won.');
+      } else if (onlineState.game.in_draw() || onlineState.game.in_stalemate() || onlineState.game.in_threefold_repetition() || onlineState.game.insufficient_material()) {
+        const reason = onlineState.game.in_stalemate() ? 'Stalemate' : (onlineState.game.in_threefold_repetition() ? 'Threefold Repetition' : 'Draw');
+        concludeGame('completed', '1/2-1/2', reason, `Match drawn by ${reason}.`);
+      } else if (onlineState.game.in_check()) {
+        $('#online-turn-status').html(`<span class="text-rose-400 font-bold">⚠️ Check!</span>`);
+      }
+    }
+
+    async function concludeGame(status, result, reason, message) {
+      clearInterval(onlineState.clockInterval);
+      clearInterval(onlineState.abortInterval);
+
+      try { localStorage.removeItem('gambit_active_online_match_id'); } catch(e) {}
+
+      if (supabaseClient && onlineState.activeMatchId) {
+        try {
+          await supabaseClient.from('online_games').update({
+            status: status,
+            result: result,
+            result_reason: reason,
+            fen: onlineState.game.fen(),
+            pgn: onlineState.game.pgn(),
+            white_time_remaining: onlineState.whiteTime,
+            black_time_remaining: onlineState.blackTime,
+            updated_at: new Date().toISOString()
+          }).eq('id', onlineState.activeMatchId);
+        } catch(e) {}
+      }
+
+      broadcastPresenceStatus('Available');
+
+      const isWin = (result === '1-0' && onlineState.myColor === 'w') || (result === '0-1' && onlineState.myColor === 'b');
+      showGenericPopup(
+        isWin ? '🏆' : (result === '1/2-1/2' ? '🤝' : '♟️'),
+        isWin ? 'Victory!' : (result === '1/2-1/2' ? 'Draw!' : (result === '*' ? 'Aborted' : 'Defeat')),
+        message,
+        isWin ? 'bg-emerald-500 text-slate-950' : (result === '1/2-1/2' ? 'bg-indigo-600 text-white' : (result === '*' ? 'bg-amber-500 text-slate-950' : 'bg-rose-500 text-white'))
+      );
+
+      $('#btn-review-now').off('click').on('click', () => {
+        dismissGenericPopup();
+        loadGameForReview(onlineState.activeMatchId);
+      });
+    }
+
+    function stopAbortTimer() {
+      clearInterval(onlineState.abortInterval);
+      onlineState.firstMoveMade = true;
+      $('#online-abort-btn').addClass('opacity-40 cursor-not-allowed').prop('disabled', true).text('⛔ Abort');
+    }
+
+    function startAbortTimer() {
+      clearInterval(onlineState.abortInterval);
+      onlineState.abortSeconds = 20;
+      onlineState.firstMoveMade = false;
+      $('#online-abort-btn').removeClass('opacity-40 cursor-not-allowed').prop('disabled', false).text('⛔ Abort (20s)');
+
+      onlineState.abortInterval = setInterval(() => {
+        onlineState.abortSeconds--;
+        if (onlineState.abortSeconds > 0) {
+          $('#online-abort-btn').text(`⛔ Abort (${onlineState.abortSeconds}s)`);
+        } else {
+          clearInterval(onlineState.abortInterval);
+          abortOnlineMatch(true);
+        }
+      }, 1000);
+    }
+
+    function abortOnlineMatch(isAuto = false) {
+      if (onlineState.firstMoveMade && !isAuto) return;
+      if (onlineState.matchChannel) {
+        onlineState.matchChannel.send({
+          type: 'broadcast',
+          event: 'game-abort',
+          payload: { matchId: onlineState.activeMatchId, byName: currentStudent ? currentStudent.f_name : 'Player' }
+        });
+      }
+      concludeGame('aborted', '*', 'Aborted', 'Match was aborted.');
+    }
+
+    function resignOnlineMatch() {
+      if (onlineState.game.game_over()) return;
+      if (confirm("Are you sure you want to resign this match?")) {
+        if (onlineState.matchChannel) {
+          onlineState.matchChannel.send({
+            type: 'broadcast',
+            event: 'game-resign',
+            payload: { matchId: onlineState.activeMatchId, resignedBy: currentStudent ? currentStudent.f_name : 'Player' }
+          });
+        }
+        const oppColor = onlineState.myColor === 'w' ? '0-1' : '1-0';
+        concludeGame('completed', oppColor, 'Resignation', 'You resigned the match.');
+      }
+    }
+
+    function offerOnlineDraw() {
+      if (onlineState.game.game_over()) return;
+      if (onlineState.matchChannel) {
+        onlineState.matchChannel.send({
+          type: 'broadcast',
+          event: 'draw-offer',
+          payload: { matchId: onlineState.activeMatchId, fromName: currentStudent ? currentStudent.f_name : 'Player' }
+        });
+        showToast("Draw offer sent to opponent.", "info");
+      }
+    }
+
+    function leaveOnlineMatch() {
+      clearInterval(onlineState.clockInterval);
+      clearInterval(onlineState.abortInterval);
+      dismissGenericPopup();
+      broadcastPresenceStatus('Available');
+
+      if (onlineState.matchChannel) {
+        supabaseClient.removeChannel(onlineState.matchChannel);
+        onlineState.matchChannel = null;
+      }
+      onlineState.activeMatchId = null;
+
+      $('#online-match-screen').addClass('hidden');
+      $('#review-screen').addClass('hidden');
+      $('#online-lobby-screen').removeClass('hidden');
+
+      if (onlineState.presenceChannel) {
+        renderOnlineStudents(onlineState.presenceChannel.presenceState());
+      }
+      checkForRejoinableMatch();
+    }
+
+    function switchLobbyTab(tab) {
+      if (tab === 'lobby') {
+        $('#tab-btn-active-lobby').addClass('bg-indigo-600 text-white').removeClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#tab-btn-history').removeClass('bg-indigo-600 text-white').addClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#lobby-active-tab').removeClass('hidden');
+        $('#lobby-history-tab').addClass('hidden');
+      } else {
+        $('#tab-btn-history').addClass('bg-indigo-600 text-white').removeClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#tab-btn-active-lobby').removeClass('bg-indigo-600 text-white').addClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#lobby-history-tab').removeClass('hidden');
+        $('#lobby-active-tab').addClass('hidden');
+        fetchMatchHistory();
+      }
+    }
+
+    async function fetchMatchHistory() {
+      if (!supabaseClient || !currentStudent) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .or(`white_id.eq.${sId},black_id.eq.${sId}`)
+          .not('id', 'like', 'bot_%')
+          .neq('status', 'in_progress')
+          .order('id', { ascending: false })
+          .limit(30);
+
+        const tbody = $('#history-table-body').empty();
+
+        if (!error && data && data.length > 0) {
+          data.forEach(g => {
+            const dateStr = new Date(g.created_at || Date.now()).toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const isMeWhite = (String(g.white_id) === sId);
+            const myColorBadge = isMeWhite ? '♔ White' : '♚ Black';
+            const oppName = isMeWhite ? g.black_name : g.white_name;
+            const tcStr = `${g.time_control / 60}m + ${g.increment}s`;
+
+            let resBadge = '<span class="text-slate-400 font-bold">1/2-1/2</span>';
+            if (g.result === '1-0') resBadge = isMeWhite ? '<span class="text-emerald-400 font-bold">Won (1-0)</span>' : '<span class="text-rose-400 font-bold">Lost (0-1)</span>';
+            else if (g.result === '0-1') resBadge = isMeWhite ? '<span class="text-rose-400 font-bold">Lost (0-1)</span>' : '<span class="text-emerald-400 font-bold">Won (1-0)</span>';
+
+            tbody.append(`
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2.5 px-3 text-slate-400">${dateStr}</td>
+                <td class="py-2.5 px-3 text-slate-200 font-bold">vs ${oppName} <span class="text-[10px] text-slate-500 font-mono">(${myColorBadge})</span></td>
+                <td class="py-2.5 px-3">${resBadge} <span class="text-[10px] text-slate-500">(${g.result_reason || 'End'})</span></td>
+                <td class="py-2.5 px-3 text-slate-400">${tcStr}</td>
+                <td class="py-2.5 px-3 text-right">
+                  <button onclick="loadGameForReview('${g.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1 rounded-lg text-[11px] transition">
+                    Review ➔
+                  </button>
+                </td>
+              </tr>
+            `);
+          });
+        } else {
+          tbody.html('<tr><td colspan="5" class="py-8 text-center text-slate-500">No completed matches found yet. Challenge someone!</td></tr>');
+        }
+      } catch(e) {}
+    }
+
+    // =========================================================================
+    // UPGRADED LICHESS-STYLE GAME ANALYSIS ENGINE (< 20 SEC QUICK ENGINE)
+    // =========================================================================
+    const reviewState = {
+      game: new Chess(),
+      board: null,
+      movesList: [],
+      positionsList: [],
+      currentMoveIdx: 0,
+      worker: null,
+      isEngineReady: false,
+      isAnalyzing: false,
+      whitePlayer: 'White',
+      blackPlayer: 'Black'
+    };
+
+    function initReviewStockfish() {
+      if (reviewState.worker) return;
+      try {
+        const workerCode = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+        const blob = new Blob([workerCode], { type: 'application/javascript' });
+        reviewState.worker = new Worker(URL.createObjectURL(blob));
+
+        reviewState.worker.onmessage = (e) => {
+          const msg = typeof e.data === 'string' ? e.data : '';
+          if (msg === 'uciok' || msg === 'readyok') {
+            reviewState.isEngineReady = true;
+          }
+          if (reviewState.currentAnalysisCallback) {
+            reviewState.currentAnalysisCallback(msg);
+          }
+        };
+
+        reviewState.worker.postMessage('uci');
+        reviewState.worker.postMessage('isready');
+      } catch(e) {}
+    }
+
+    async function loadGameForReview(gameId) {
+      if (!supabaseClient) return;
+      initReviewStockfish();
+
+      try {
+        const { data: g, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .eq('id', gameId)
+          .single();
+
+        if (error || !g) return showToast("Could not load match record", "error");
+
+        $('#online-lobby-screen').addClass('hidden');
+        $('#online-match-screen').addClass('hidden');
+        $('#review-screen').removeClass('hidden');
+
+        $('#review-match-title').text(`${g.white_name} vs ${g.black_name} (${g.result})`);
+        $('#review-match-meta').text(`${g.result_reason || 'Finished'} • Match Analysis`);
+
+        reviewState.whitePlayer = g.white_name || 'White';
+        reviewState.blackPlayer = g.black_name || 'Black';
+        $('#stats-player-name').text(g.white_name);
+        $('#stats-opp-name').text(g.black_name);
+
+        reviewState.game = new Chess();
+        loadGameIntoChess(reviewState.game, g.fen, g.pgn);
+        reviewState.movesList = reviewState.game.history({ verbose: true });
+        reviewState.currentMoveIdx = reviewState.movesList.length;
+
+        $('#btn-request-analysis').removeClass('hidden');
+        $('#analysis-progress-box').addClass('hidden');
+        resetStatsDisplay();
+
+        buildPositionsSequence();
+        renderReviewMovesList();
+
+        const sId = currentStudent ? String(currentStudent.id) : '';
+        const isMeWhite = (g.white_id === sId);
+
+        if (!reviewState.board) {
+          reviewState.board = Chessboard('review-board', {
+            position: reviewState.game.fen(),
+            orientation: isMeWhite ? 'white' : 'black',
+            draggable: false,
+            showNotation: false,
+            pieceTheme: PIECE_THEME
+          });
+        } else {
+          reviewState.board.orientation(isMeWhite ? 'white' : 'black');
+          reviewState.board.position(reviewState.game.fen(), false);
+        }
+
+        setTimeout(() => { if (reviewState.board) reviewState.board.resize(); }, 120);
+        updateInspectionUI(reviewState.currentMoveIdx);
+        drawAdvantageGraph();
+
+      } catch(e) {}
+    }
+
+    function resetStatsDisplay() {
+      $('#stats-player-acc').text('--%');
+      $('#stats-player-inacc').text('0');
+      $('#stats-player-mist').text('0');
+      $('#stats-player-blund').text('0');
+      $('#stats-player-acpl').text('--');
+
+      $('#stats-opp-acc').text('--%');
+      $('#stats-opp-inacc').text('0');
+      $('#stats-opp-mist').text('0');
+      $('#stats-opp-blund').text('0');
+      $('#stats-opp-acpl').text('--');
+
+      $('#advice-grade-badge').html('<span>Move Inspection</span>').attr('class', 'font-bold text-slate-400');
+      $('#advice-suggestion-text').text('Click "Request Computer Analysis" to calculate accuracy and move qualities.');
+    }
+
+    function buildPositionsSequence() {
+      reviewState.positionsList = [];
+      const sim = new Chess();
+      reviewState.positionsList.push({
+        ply: 0,
+        fen: sim.fen(),
+        move: null,
+        evalCp: 20,
+        isMate: false,
+        bestMove: null,
+        grade: 'good',
+        delta: 0
+      });
+
+      for (let i = 0; i < reviewState.movesList.length; i++) {
+        const m = reviewState.movesList[i];
+        sim.move(m);
+        reviewState.positionsList.push({
+          ply: i + 1,
+          fen: sim.fen(),
+          move: m,
+          evalCp: 20,
+          isMate: false,
+          bestMove: null,
+          grade: 'good',
+          delta: 0
+        });
+      }
+    }
+
+    // ON-DEMAND QUICK ANALYSIS (< 20 SECONDS TOTAL RUNTIME)
+    async function runQuickAnalysis() {
+      if (reviewState.isAnalyzing || !reviewState.worker) return;
+      reviewState.isAnalyzing = true;
+
+      $('#btn-request-analysis').addClass('hidden');
+      $('#analysis-progress-box').removeClass('hidden');
+
+      const total = reviewState.positionsList.length;
+      const testChess = new Chess();
+
+      for (let i = 0; i < total; i++) {
+        const pos = reviewState.positionsList[i];
+        const pct = Math.round(((i + 1) / total) * 100);
+        $('#analysis-progress-text').text(`Analyzing ${i + 1}/${total} (${pct}%)...`);
+
+        testChess.load(pos.fen);
+        if (testChess.in_checkmate()) {
+          pos.evalCp = testChess.turn() === 'w' ? -10000 : 10000;
+          pos.isMate = true;
+          pos.bestMove = 'Checkmate';
+        } else if (testChess.in_draw() || testChess.in_stalemate()) {
+          pos.evalCp = 0;
+          pos.isMate = false;
+          pos.bestMove = 'Draw';
+        } else {
+          const evalRes = await evaluatePositionFast(pos.fen);
+          pos.evalCp = evalRes.evalCp;
+          pos.isMate = evalRes.isMate;
+          pos.bestMove = evalRes.bestMove;
+        }
+
+        if (i > 0) {
+          const prevPos = reviewState.positionsList[i - 1];
+          const isWhiteMove = (i % 2 === 1);
+          let delta = isWhiteMove ? (prevPos.evalCp - pos.evalCp) : (pos.evalCp - prevPos.evalCp);
+
+          pos.delta = Math.max(0, delta);
+
+          if (pos.delta <= 25) pos.grade = 'best';
+          else if (pos.delta <= 80) pos.grade = 'inaccuracy';
+          else if (pos.delta <= 180) pos.grade = 'mistake';
+          else pos.grade = 'blunder';
+        }
+      }
+
+      reviewState.isAnalyzing = false;
+      $('#analysis-progress-box').addClass('hidden');
+
+      calculateSummaryStats();
+      renderReviewMovesList();
+      drawAdvantageGraph();
+      updateInspectionUI(reviewState.currentMoveIdx);
+      showToast("Game Analysis Complete!", "success");
+    }
+
+    function evaluatePositionFast(fen) {
+      return new Promise((resolve) => {
+        let bestMove = null;
+        let evalCp = 0;
+        let isMate = false;
+        let resolved = false;
+
+        const timeoutGuard = setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            reviewState.currentAnalysisCallback = null;
+            resolve({ evalCp, isMate, bestMove });
+          }
+        }, 250);
+
+        reviewState.currentAnalysisCallback = (msg) => {
+          if (msg.includes('score cp')) {
+            const m = msg.match(/score cp (-?\d+)/);
+            if (m) evalCp = parseInt(m[1], 10);
+          } else if (msg.includes('score mate')) {
+            const m = msg.match(/score mate (-?\d+)/);
+            if (m) {
+              const mateIn = parseInt(m[1], 10);
+              evalCp = mateIn > 0 ? (10000 - mateIn * 100) : (-10000 - mateIn * 100);
+              isMate = true;
+            }
+          }
+          if (msg.startsWith('bestmove')) {
+            clearTimeout(timeoutGuard);
+            if (!resolved) {
+              resolved = true;
+              const parts = msg.split(' ');
+              bestMove = parts[1] && parts[1] !== '(none)' ? parts[1] : null;
+              reviewState.currentAnalysisCallback = null;
+              resolve({ evalCp, isMate, bestMove });
+            }
+          }
+        };
+
+        reviewState.worker.postMessage('stop');
+        reviewState.worker.postMessage(`position fen ${fen}`);
+        reviewState.worker.postMessage(`go movetime 120 depth 8`);
+      });
+    }
+
+    function calculateSummaryStats() {
+      let wLossSum = 0, wLossCount = 0;
+      let bLossSum = 0, bLossCount = 0;
+      let wInacc = 0, wMist = 0, wBlund = 0;
+      let bInacc = 0, bMist = 0, bBlund = 0;
+
+      for (let i = 1; i < reviewState.positionsList.length; i++) {
+        const pos = reviewState.positionsList[i];
+        const isWhite = (i % 2 === 1);
+
+        if (isWhite) {
+          wLossSum += pos.delta;
+          wLossCount++;
+          if (pos.grade === 'inaccuracy') wInacc++;
+          else if (pos.grade === 'mistake') wMist++;
+          else if (pos.grade === 'blunder') wBlund++;
+        } else {
+          bLossSum += pos.delta;
+          bLossCount++;
+          if (pos.grade === 'inaccuracy') bInacc++;
+          else if (pos.grade === 'mistake') bMist++;
+          else if (pos.grade === 'blunder') bBlund++;
+        }
+      }
+
+      const wAcpl = wLossCount ? Math.round(wLossSum / wLossCount) : 0;
+      const bAcpl = bLossCount ? Math.round(bLossSum / bLossCount) : 0;
+
+      const wAcc = Math.max(10, Math.min(100, Math.round(100 * Math.exp(-0.006 * wAcpl))));
+      const bAcc = Math.max(10, Math.min(100, Math.round(100 * Math.exp(-0.006 * bAcpl))));
+
+      $('#stats-player-acc').text(`${wAcc}%`);
+      $('#stats-player-inacc').text(wInacc);
+      $('#stats-player-mist').text(wMist);
+      $('#stats-player-blund').text(wBlund);
+      $('#stats-player-acpl').text(wAcpl);
+
+      $('#stats-opp-acc').text(`${bAcc}%`);
+      $('#stats-opp-inacc').text(bInacc);
+      $('#stats-opp-mist').text(bMist);
+      $('#stats-opp-blund').text(bBlund);
+      $('#stats-opp-acpl').text(bAcpl);
+    }
+
+    function drawAdvantageGraph() {
+      const svg = $('#eval-graph-svg').empty();
+      const count = reviewState.positionsList.length;
+      if (count < 2) return;
+
+      const width = $('#eval-graph-container').width() || 500;
+      const height = 96;
+      const midY = height / 2;
+
+      let points = [];
+      for (let i = 0; i < count; i++) {
+        const pos = reviewState.positionsList[i];
+        const x = (i / (count - 1)) * width;
+        const clamped = Math.max(-600, Math.min(600, pos.evalCp));
+        const y = midY - (clamped / 600) * (midY - 6);
+        points.push(`${x},${y}`);
+      }
+
+      const areaPath = `M 0,${midY} L ` + points.join(' L ') + ` L ${width},${midY} Z`;
+      const linePath = 'M ' + points.join(' L ');
+
+      const svgContent = `
+        <path d="${areaPath}" fill="rgba(16, 185, 129, 0.22)" />
+        <path d="${linePath}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" />
+      `;
+      svg.html(svgContent);
+    }
+
+    function handleGraphClick(event) {
+      const container = $('#eval-graph-container');
+      const rect = container[0].getBoundingClientRect();
+      const clickX = event.clientX - rect.left;
+      const pct = Math.max(0, Math.min(1, clickX / rect.width));
+      const targetIdx = Math.round(pct * (reviewState.positionsList.length - 1));
+      jumpReviewMove(targetIdx);
+    }
+
+    function renderReviewMovesList() {
+      const container = $('#review-moves-container').empty();
+      let html = '<div class="grid grid-cols-12 gap-1 text-slate-300">';
+      
+      for (let i = 0; i < reviewState.movesList.length; i += 2) {
+        const moveNum = (i / 2) + 1;
+        const wIdx = i + 1;
+        const bIdx = i + 2;
+        const wMove = reviewState.movesList[i];
+        const bMove = reviewState.movesList[i + 1];
+
+        const wPos = reviewState.positionsList[wIdx] || {};
+        const bPos = reviewState.positionsList[bIdx] || {};
+
+        const wBadge = getGradeBadge(wPos.grade);
+        const bBadge = bMove ? getGradeBadge(bPos.grade) : '';
+
+        html += `<span class="col-span-2 text-slate-500 font-bold text-right">${moveNum}.</span>`;
+        
+        // White move
+        html += `
+          <span onclick="jumpReviewMove(${wIdx})" class="col-span-5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-emerald-600/30 hover:text-white transition flex items-center justify-between ${reviewState.currentMoveIdx === wIdx ? 'bg-emerald-600 font-bold text-white' : ''}">
+            <span>${wMove.san}</span>
+            ${wBadge}
+          </span>`;
+
+        // Black move
+        if (bMove) {
+          html += `
+            <span onclick="jumpReviewMove(${bIdx})" class="col-span-5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-emerald-600/30 hover:text-white transition flex items-center justify-between ${reviewState.currentMoveIdx === bIdx ? 'bg-emerald-600 font-bold text-white' : ''}">
+              <span>${bMove.san}</span>
+              ${bBadge}
+            </span>`;
+        } else {
+          html += `<span class="col-span-5"></span>`;
+        }
+      }
+      html += '</div>';
+      container.html(html);
+    }
+
+    function getGradeBadge(grade) {
+      if (!grade) return '';
+      if (grade === 'blunder') return '<span class="text-[9px] font-black px-1 rounded bg-rose-600 text-white shadow">??</span>';
+      if (grade === 'mistake') return '<span class="text-[9px] font-black px-1 rounded bg-orange-500 text-white shadow">?</span>';
+      if (grade === 'inaccuracy') return '<span class="text-[9px] font-black px-1 rounded bg-amber-500 text-slate-950 font-bold">?!</span>';
+      if (grade === 'best') return '<span class="text-[9px] font-black text-emerald-400">✓</span>';
+      return '';
+    }
+
+    function jumpReviewMove(targetIdx) {
+      if (targetIdx < 0) targetIdx = 0;
+      if (targetIdx >= reviewState.positionsList.length) targetIdx = reviewState.positionsList.length - 1;
+
+      reviewState.currentMoveIdx = targetIdx;
+      const replay = new Chess();
+      for (let i = 0; i < targetIdx; i++) {
+        replay.move(reviewState.movesList[i]);
+      }
+      reviewState.game = replay;
+      reviewState.board.position(replay.fen(), false);
+
+      updateInspectionUI(targetIdx);
+
+      $('#review-board .square-55d63').removeClass('highlight-move highlight-blunder highlight-best');
+      if (targetIdx > 0) {
+        const m = reviewState.movesList[targetIdx - 1];
+        const pos = reviewState.positionsList[targetIdx];
+        const highlightClass = pos.grade === 'blunder' ? 'highlight-blunder' : 'highlight-move';
+        $(`#review-board .square-${m.from}, #review-board .square-${m.to}`).addClass(highlightClass);
+      }
+    }
+
+    function stepReviewMove(delta) {
+      jumpReviewMove(reviewState.currentMoveIdx + delta);
+    }
+
+    function flipReviewBoard() {
+      if (reviewState.board) reviewState.board.flip();
+    }
+
+    function updateInspectionUI(idx) {
+      const pos = reviewState.positionsList[idx] || reviewState.positionsList[0];
+      const count = reviewState.positionsList.length;
+
+      const pct = count > 1 ? (idx / (count - 1)) * 100 : 0;
+      $('#eval-graph-cursor').css('left', `${pct}%`);
+
+      let evalText = '+0.0';
+      if (pos.isMate) {
+        evalText = pos.evalCp > 0 ? `#+${Math.round((10000 - pos.evalCp)/100)}` : `#-` + Math.round(Math.abs(-10000 - pos.evalCp)/100);
+      } else {
+        const v = (pos.evalCp / 100).toFixed(1);
+        evalText = (pos.evalCp >= 0 ? '+' : '') + v;
+      }
+      $('#graph-cursor-eval, #advice-eval-text, #gauge-eval-bottom').text(evalText);
+
+      let whitePercent = 50;
+      if (pos.isMate) {
+        whitePercent = pos.evalCp > 0 ? 95 : 5;
+      } else {
+        whitePercent = Math.max(5, Math.min(95, 50 + (pos.evalCp / 600) * 45));
+      }
+      $('#eval-gauge-white-bar').css('height', `${whitePercent}%`);
+
+      if (idx === 0) {
+        $('#advice-grade-badge').html('<span>Starting Position</span>').attr('class', 'font-bold text-slate-400');
+        $('#advice-suggestion-text').text('Standard initial position.');
+      } else {
+        const gradeClasses = {
+          best: 'text-emerald-400',
+          good: 'text-slate-300',
+          inaccuracy: 'text-amber-400',
+          mistake: 'text-orange-400',
+          blunder: 'text-rose-400'
+        };
+        const gradeLabels = {
+          best: '✓ Best Move',
+          good: 'Good Move',
+          inaccuracy: '?! Inaccuracy',
+          mistake: '? Mistake',
+          blunder: '?? Blunder'
+        };
+
+        $('#advice-grade-badge')
+          .text(gradeLabels[pos.grade] || 'Move')
+          .attr('class', `font-bold text-[11px] ${gradeClasses[pos.grade] || 'text-slate-300'}`);
+
+        if (pos.grade === 'blunder' || pos.grade === 'mistake' || pos.grade === 'inaccuracy') {
+          const recMove = pos.bestMove || 'better continuation';
+          $('#advice-suggestion-text').html(`Lost <strong>${Math.round(pos.delta)}</strong> centipawns. Better alternative: <span class="text-emerald-400 font-bold">${recMove}</span>.`);
+        } else {
+          $('#advice-suggestion-text').text('Maintained strong positional evaluation.');
+        }
+      }
+
+      renderReviewMovesList();
+    }
+
+    function copyReviewPGN() {
+      navigator.clipboard.writeText(reviewState.game.pgn());
+      showToast("PGN copied to clipboard!", "success");
+    }
+
+    function exitReviewToLobby() {
+      $('#review-screen').addClass('hidden');
+      $('#online-lobby-screen').removeClass('hidden');
+      switchLobbyTab('history');
+    }
+
+    function rebuildMovesTableFromGame() {
+      const history = onlineState.game.history({ verbose: true });
+      history.forEach((m, idx) => {
+        appendMoveToTable('online-moves-body', m, idx + 1);
+      });
+    }
+
+    function appendMoveToTable(tableId, move, totalHalfMoves) {
+      const moveNum = Math.ceil(totalHalfMoves / 2);
+      if (totalHalfMoves % 2 === 1) {
+        $(`#${tableId}`).append(`
+          <tr id="${tableId}-row-${moveNum}" class="hover:bg-slate-800/40">
+            <td class="py-1.5 px-3 text-slate-500 font-bold">${moveNum}</td>
+            <td class="py-1.5 px-3 text-indigo-300 font-bold">${move.san}</td>
+            <td class="py-1.5 px-3 text-slate-400" id="${tableId}-b-${moveNum}"></td>
+          </tr>
+        `);
+      } else {
+        $(`#${tableId}-b-${moveNum}`).text(move.san).addClass('text-amber-300 font-bold');
+      }
+      const scroll = document.getElementById('online-moves-scroll');
+      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    function clearOnlineHighlights() {
+      $('#online-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-move');
+    }
+
+    function highlightSquare(sq, cls) { $(`#online-board .square-${sq}`).addClass(cls); }
+
+    function selectSquare(sq) {
+      clearOnlineHighlights();
+      onlineState.selectedSquare = sq;
+      highlightSquare(sq, 'highlight-selected');
+      onlineState.game.moves({ square: sq, verbose: true }).forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function handleOnlineSquareClick(sq) {
+      if (onlineState.game.game_over() || onlineState.game.turn() !== onlineState.myColor) return;
+      const piece = onlineState.game.get(sq);
+
+      if (!onlineState.selectedSquare) {
+        if (piece && piece.color === onlineState.myColor) selectSquare(sq);
+        return;
+      }
+      if (onlineState.selectedSquare === sq) {
+        onlineState.selectedSquare = null;
+        clearOnlineHighlights();
+        return;
+      }
+      if (piece && piece.color === onlineState.myColor) {
+        selectSquare(sq);
+        return;
+      }
+
+      const moves = onlineState.game.moves({ square: onlineState.selectedSquare, verbose: true });
+      const targetMove = moves.find(m => m.to === sq);
+
+      if (targetMove) {
+        const src = onlineState.selectedSquare;
+        onlineState.selectedSquare = null;
+        clearOnlineHighlights();
+
+        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
+          onlineState.pendingPromotion = { source: src, target: sq };
+          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          executeOnlineMove(src, sq, 'q');
+        }
+      } else {
+        onlineState.selectedSquare = null;
+        clearOnlineHighlights();
+      }
+    }
+
+    function updateCoordinates(orientation) {
+      if (orientation === 'black') {
+        $('#online-rank-labels, #review-rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
+        $('#online-file-labels, #review-file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
+      } else {
+        $('#online-rank-labels, #review-rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
+        $('#online-file-labels, #review-file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
+      }
+    }
+
+    function showGenericPopup(iconHTML, title, desc, iconBgClass) {
+      $('#popup-icon-container').html(iconHTML).attr('class', `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg ${iconBgClass}`);
+      $('#popup-title').text(title);
+      $('#popup-desc').text(desc);
+      $('#board-popup-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissGenericPopup() {
+      $('#board-popup-overlay').addClass('hidden').css('display', 'none');
+    }
+
+    $(document).ready(() => {
+      lucide.createIcons();
+
+      if (currentStudent && currentStudent.id) {
+        initOnlinePresence();
+        checkForRejoinableMatch();
+      }
+
+      $('.promo-choice-btn').on('click', function() {
+        const piece = $(this).attr('data-piece') || 'q';
+        $('#promotion-modal').addClass('hidden').css('display', 'none');
+        if (onlineState.pendingPromotion) {
+          const { source, target } = onlineState.pendingPromotion;
+          onlineState.pendingPromotion = null;
+          executeOnlineMove(source, target, piece);
+        }
+      });
+
+      $('#accept-invite-btn').on('click', () => {
+        $('#online-invite-modal').addClass('hidden').css('display', 'none');
+        if (onlineState.incomingInvite) {
+          const inv = onlineState.incomingInvite;
+          const myName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+
+          onlineState.presenceChannel.send({
+            type: 'broadcast',
+            event: 'challenge-accept',
+            payload: {
+              matchId: inv.matchId,
+              fromId: inv.fromId,
+              toId: String(currentStudent.id),
+              toName: myName,
+              hostColor: inv.hostColor,
+              targetColor: inv.targetColor,
+              baseMin: inv.baseMin,
+              incSec: inv.incSec
+            }
+          });
+        }
+      });
+
+      $('#reject-invite-btn').on('click', () => {
+        $('#online-invite-modal').addClass('hidden').css('display', 'none');
+        onlineState.incomingInvite = null;
+      });
+
+      $('#online-board').on('click', '.square-55d63, [data-square]', function(e) {
+        if (Date.now() - (onlineState.lastInteractionTime || 0) < 140) return;
+        onlineState.lastInteractionTime = Date.now();
+        const sq = $(this).attr('data-square') || $(this).closest('.square-55d63').attr('data-square');
+        if (sq) handleOnlineSquareClick(sq);
+      });
+
+      $(window).on('resize', () => {
+        if (onlineState.board) onlineState.board.resize();
+        if (reviewState.board) reviewState.board.resize();
+        drawAdvantageGraph();
+      });
+    });
+  </script>
+</body>
+</html>
