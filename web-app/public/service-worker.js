@@ -1,0 +1,101 @@
+const CACHE_NAME = 'gambit-students-portal-v1'
+const APP_BASE_URL = new URL('./', self.location.href)
+const APP_SHELL_URL = APP_BASE_URL.href
+const BUILD_MANIFEST_URL = new URL('precache-manifest.json', APP_BASE_URL)
+const STATIC_URLS = [
+  APP_SHELL_URL,
+  BUILD_MANIFEST_URL.href,
+  new URL('manifest.webmanifest', APP_BASE_URL).href,
+  new URL('pwa-icon.svg', APP_BASE_URL).href,
+  new URL('favicon.svg', APP_BASE_URL).href,
+]
+
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    (async () => {
+      const response = await fetch(BUILD_MANIFEST_URL, { cache: 'no-store' })
+      if (!response.ok) {
+        throw new Error(`Unable to load the PWA precache manifest: ${response.status}`)
+      }
+
+      const manifest = await response.json()
+      const assets = new Set()
+      for (const entry of Object.values(manifest)) {
+        if (entry.file) assets.add(entry.file)
+        for (const file of [...(entry.css || []), ...(entry.assets || [])]) {
+          assets.add(file)
+        }
+      }
+
+      const urls = [
+        ...STATIC_URLS,
+        ...Array.from(assets, (file) => new URL(file, APP_BASE_URL).href),
+      ]
+      const cache = await caches.open(CACHE_NAME)
+      await cache.addAll([...new Set(urls)])
+      await self.skipWaiting()
+    })(),
+  )
+})
+
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    (async () => {
+      const cacheNames = await caches.keys()
+      await Promise.all(
+        cacheNames
+          .filter((name) => name.startsWith('gambit-students-portal-') && name !== CACHE_NAME)
+          .map((name) => caches.delete(name)),
+      )
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('fetch', (event) => {
+  const request = event.request
+  const requestUrl = new URL(request.url)
+  const appPath = new URL(self.registration.scope).pathname
+
+  if (
+    request.method !== 'GET' ||
+    requestUrl.origin !== self.location.origin ||
+    !requestUrl.pathname.startsWith(appPath)
+  ) {
+    return
+  }
+
+  if (request.mode === 'navigate') {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(CACHE_NAME)
+        try {
+          const response = await fetch(request)
+          if (response.ok) await cache.put(APP_SHELL_URL, response.clone())
+          return response
+        } catch {
+          return (
+            (await cache.match(request)) ||
+            (await cache.match(APP_SHELL_URL)) ||
+            Response.error()
+          )
+        }
+      })(),
+    )
+    return
+  }
+
+  event.respondWith(
+    (async () => {
+      const cache = await caches.open(CACHE_NAME)
+      const cachedResponse = await cache.match(request)
+      if (cachedResponse) return cachedResponse
+
+      const response = await fetch(request)
+      if (response.ok && response.type === 'basic') {
+        await cache.put(request, response.clone())
+      }
+      return response
+    })(),
+  )
+})

@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Gambit Chess Academy Student Portal",
+  "short_name": "Gambit Portal",
+  "description": "Chess training and progress portal for Gambit Chess Academy students.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#050811",
+  "theme_color": "#050811",
+  "icons": [
+    {
+      "src": "pwa-icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

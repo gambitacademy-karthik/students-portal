@@ -5,4 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   base: process.env.VITE_BASE_PATH ?? (process.env.GITHUB_ACTIONS === 'true' ? '/students-portal/' : '/'),
   plugins: [react()],
+  build: {
+    manifest: 'precache-manifest.json',
+  },
 })
