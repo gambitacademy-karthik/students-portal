@@ -1,0 +1,1872 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Trainings - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, sans-serif;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .square-55d63, .piece-417db {
+      cursor: pointer !important;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-last-move { background-color: rgba(245, 158, 11, 0.38) !important; }
+
+    .board-coord-container {
+      position: relative;
+      padding: 14px 14px 24px 24px;
+      background-color: #0f172a;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      width: 100%;
+      max-width: 430px;
+    }
+    #opening-board { width: 100% !important; aspect-ratio: 1 / 1; }
+    #opening-board .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute;
+      bottom: 5px; left: 24px; right: 14px; color: #94a3b8; font-size: 12px; font-weight: 800; font-family: monospace; text-transform: uppercase;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute;
+      top: 14px; bottom: 24px; left: 6px; width: 14px; color: #94a3b8; font-size: 12px; font-weight: 800; font-family: monospace; text-align: center;
+    }
+
+    .pgn-move-token {
+      display: inline-block;
+      padding: 2px 6px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.12s, color 0.12s;
+      margin: 1px 2px;
+    }
+    .pgn-move-token:hover {
+      background-color: rgba(99, 102, 241, 0.28);
+      color: #ffffff;
+    }
+    .pgn-move-active {
+      background-color: #fbbf24 !important;
+      color: #0f172a !important;
+      font-weight: 900 !important;
+      box-shadow: 0 0 0 1px #f59e0b;
+    }
+    .pgn-variation-block {
+      display: block;
+      margin: 5px 0 5px 12px;
+      padding-left: 10px;
+      border-left: 2px solid #334155;
+      color: #cbd5e1;
+      font-size: 0.88em;
+    }
+    .pgn-comment {
+      color: #60a5fa;
+      font-weight: 400;
+      margin: 0 4px;
+    }
+
+    select.custom-select {
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: none;
+    }
+
+    #auth-gate-modal.hidden { display: none !important; }
+    @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070a14; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH REQUIRED / LOGIN GATE MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to access your training modules and interactive drills.</p>
+      <button onclick="window.top.location.href='https://www.gambitchessacademy.com/students-portal'" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- PAWN PROMOTION MODAL (FOR DRILL MODE) -->
+  <div id="promo-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-3xl p-5 shadow-2xl max-w-xs w-full text-center space-y-3">
+      <h4 class="text-sm font-extrabold text-white">Promote Pawn To</h4>
+      <div class="grid grid-cols-4 gap-2">
+        <button onclick="selectPromotionPiece('q')" class="py-3 rounded-2xl bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-2xl font-bold transition">♕</button>
+        <button onclick="selectPromotionPiece('r')" class="py-3 rounded-2xl bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-2xl font-bold transition">♖</button>
+        <button onclick="selectPromotionPiece('b')" class="py-3 rounded-2xl bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-2xl font-bold transition">♗</button>
+        <button onclick="selectPromotionPiece('n')" class="py-3 rounded-2xl bg-slate-800 hover:bg-amber-400 hover:text-slate-950 text-2xl font-bold transition">♘</button>
+      </div>
+      <button onclick="cancelPromotion()" class="text-xs text-slate-400 hover:text-white font-bold">Cancel</button>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div onclick="showTrainingsHub()" class="flex items-center space-x-3 cursor-pointer">
+        <div class="bg-gradient-to-tr from-indigo-600 to-amber-400 text-white p-2.5 rounded-2xl font-bold shadow-md">🎓</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">Trainings</h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-amber-400 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap gap-1">
+        <button onclick="navTo('hub')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🏠 Home</button>
+        <button onclick="navTo('puzzles')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎯 Puzzles</button>
+        <button onclick="navTo('studies')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
+        <button onclick="showTrainingsHub()" class="px-3 py-1.5 rounded-xl font-bold bg-amber-400 text-blue-950 shadow-md">🎓 Trainings</button>
+        <button onclick="navTo('practice')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">⚔️ Practice</button>
+        <button onclick="navTo('computer')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🤖 vs Computer</button>
+        <button onclick="navTo('online')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🌐 Play Online</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-sound-toggle" onclick="toggleSound()" title="Toggle move sounds" class="px-2.5 py-1 bg-slate-950 hover:bg-slate-800 border border-slate-800 text-slate-200 rounded-lg text-xs font-bold transition">🔊</button>
+        <span id="openings-count-badge" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">4 Modules</span>
+        <span class="text-[10px] text-emerald-400 font-mono bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">⚡ Live Synced</span>
+        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN WRAPPER -->
+  <main class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-5 flex-1 flex flex-col">
+
+    <!-- ========================================================================= -->
+    <!-- SCREEN 0: TRAININGS HUB (MATCHES STUDENT PORTAL CARD MODEL) -->
+    <!-- ========================================================================= -->
+    <div id="trainings-hub-screen" class="space-y-6">
+
+      <!-- HERO BANNER -->
+      <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-[#171847] via-[#261758] to-[#171847] border border-indigo-500/30 p-6 sm:p-8 shadow-2xl">
+        <div class="relative z-10 max-w-2xl space-y-2.5">
+          <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-500/15 border border-amber-400/30 text-amber-300 text-[11px] font-bold">
+            <span>👑</span> Gambit Chess Academy
+          </div>
+          <h2 class="text-2xl sm:text-3xl font-black text-white tracking-tight">
+            Ready to train today, <span id="hero-student-name" class="text-amber-400">Student</span> ?
+          </h2>
+          <p class="text-xs sm:text-sm text-indigo-100/80">
+            Choose a training module below to enter its dedicated study &amp; interactive drill arena.
+          </p>
+        </div>
+        <div class="hidden sm:flex items-center justify-center absolute right-8 top-1/2 -translate-y-1/2 text-8xl opacity-10 select-none pointer-events-none">
+          ♟️
+        </div>
+      </div>
+
+      <!-- TRAINING METHOD CARDS GRID -->
+      <div id="training-methods-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <!-- Populated dynamically from Supabase training_methods + opening_studies -->
+      </div>
+
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- SCREEN 1: MODULE DIRECTORY SCREEN (CHAPTERS & LINES INSIDE A TRAINING) -->
+    <!-- ========================================================================= -->
+    <div id="directory-screen" class="hidden space-y-4">
+
+      <!-- MODULE SUB-HEADER + SEARCH & LEVEL FILTER -->
+      <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-2xl shadow-lg space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <button onclick="showTrainingsHub()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md transition active:scale-95 shrink-0">
+              <i data-lucide="arrow-left" class="w-4 h-4 stroke-[3]"></i>
+              <span>Back to Trainings</span>
+            </button>
+            <div class="min-w-0">
+              <span class="text-[10px] font-mono uppercase tracking-wider text-amber-400 font-bold">Training Module</span>
+              <h2 id="directory-module-heading" class="text-sm sm:text-base font-extrabold text-white truncate">📖 Openings</h2>
+            </div>
+          </div>
+          <span id="directory-module-stats" class="px-3 py-1 bg-slate-950 border border-slate-800 text-slate-300 rounded-xl text-xs font-mono font-bold">0 Chapters • 0 Lines</span>
+        </div>
+
+        <!-- SEARCH & LEVEL PILLS -->
+        <div class="flex flex-wrap items-center justify-between gap-2.5 pt-2 border-t border-slate-800/80">
+          <div class="relative flex-1 min-w-[200px] max-w-sm">
+            <i data-lucide="search" class="w-3.5 h-3.5 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2"></i>
+            <input type="text" id="dir-search-input" oninput="onDirectoryFilterChange()" placeholder="Search lines, topics, or tags..." class="w-full bg-slate-950 border border-slate-800 focus:border-amber-400 rounded-xl pl-8 pr-3 py-1.5 text-xs text-white outline-none transition">
+          </div>
+          <div class="flex items-center gap-1 flex-wrap text-[11px]" id="dir-level-pills">
+            <button onclick="setDirectoryLevelFilter('All')" data-level="All" class="dir-lvl-btn px-2.5 py-1 rounded-lg font-bold bg-amber-400 text-blue-950">All</button>
+            <button onclick="setDirectoryLevelFilter('Beginner')" data-level="Beginner" class="dir-lvl-btn px-2.5 py-1 rounded-lg font-bold bg-slate-950 border border-slate-800 text-slate-400 hover:text-white">Beginner</button>
+            <button onclick="setDirectoryLevelFilter('Intermediate')" data-level="Intermediate" class="dir-lvl-btn px-2.5 py-1 rounded-lg font-bold bg-slate-950 border border-slate-800 text-slate-400 hover:text-white">Intermediate</button>
+            <button onclick="setDirectoryLevelFilter('Advanced')" data-level="Advanced" class="dir-lvl-btn px-2.5 py-1 rounded-lg font-bold bg-slate-950 border border-slate-800 text-slate-400 hover:text-white">Advanced</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+        <!-- LEFT SIDEBAR: CHAPTER / TOPIC NAMES -->
+        <div class="md:col-span-4 lg:col-span-3 space-y-2.5 max-h-[760px] overflow-y-auto pr-1" id="opening-cards-list">
+          <!-- Populated dynamically from Supabase -->
+        </div>
+
+        <!-- RIGHT FEED: LINES INSIDE SELECTED CHAPTER -->
+        <div class="md:col-span-8 lg:col-span-9 space-y-3.5" id="lines-feed-container">
+          <!-- Populated dynamically from Supabase -->
+        </div>
+      </div>
+    </div>
+
+    <!-- ========================================================================= -->
+    <!-- SCREEN 2: SIDE-BY-SIDE STUDY & DRILL WORKSPACE -->
+    <!-- ========================================================================= -->
+    <div id="study-screen" class="hidden space-y-4">
+
+      <!-- TOP BAR: BACK + CHAPTER & LINE DROPDOWNS + MODE SWITCHER -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-3 rounded-2xl shadow-lg">
+        <div class="flex flex-wrap items-center gap-3 flex-1 min-w-0">
+          <button onclick="exitStudy()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-4 py-2 rounded-xl text-xs sm:text-sm flex items-center gap-2 shadow-md transition active:scale-95 shrink-0">
+            <i data-lucide="arrow-left" class="w-4 h-4 stroke-[3]"></i>
+            <span id="btn-back-directory-label">Back to Openings</span>
+          </button>
+
+          <!-- CHAPTER / REPERTOIRE DROPDOWN -->
+          <div class="flex flex-col min-w-[180px] max-w-xs flex-1 sm:flex-initial">
+            <span id="study-chapter-dropdown-label" class="text-[9px] font-mono uppercase tracking-wider text-amber-400 font-bold px-1 mb-0.5">Chapter / Topic</span>
+            <div class="relative">
+              <select id="study-opening-select" onchange="onOpeningDropdownChange(this.value)" class="custom-select w-full h-9 bg-slate-950 hover:bg-slate-800/80 border border-slate-700/80 focus:border-amber-400 text-white text-xs sm:text-sm font-extrabold rounded-xl pl-3 pr-8 outline-none cursor-pointer transition truncate">
+              </select>
+              <i data-lucide="chevron-down" class="w-4 h-4 text-amber-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+            </div>
+          </div>
+
+          <!-- LINE / VARIATION DROPDOWN + LARGER PREV/NEXT -->
+          <div class="flex flex-col min-w-[240px] max-w-md flex-1">
+            <span class="text-[9px] font-mono uppercase tracking-wider text-indigo-400 font-bold px-1 mb-0.5">Select Line / Variation</span>
+            <div class="flex items-center gap-1.5">
+              <div class="relative flex-1 min-w-0">
+                <select id="study-line-select" onchange="onLineDropdownChange(this.value)" class="custom-select w-full h-9 bg-slate-950 hover:bg-slate-800/80 border border-slate-700/80 focus:border-indigo-400 text-slate-100 text-xs sm:text-sm font-bold rounded-xl pl-3 pr-8 outline-none cursor-pointer transition truncate">
+                </select>
+                <i data-lucide="chevron-down" class="w-4 h-4 text-indigo-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+              </div>
+              <button id="btn-prev-line" onclick="stepLine(-1)" title="Previous line" class="h-9 px-3 rounded-xl bg-slate-950 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-400/60 text-slate-200 hover:text-white text-xs font-extrabold flex items-center justify-center gap-1 transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed shrink-0">
+                <i data-lucide="chevron-left" class="w-4 h-4 stroke-[2.5]"></i>
+                <span class="hidden xl:inline">Prev</span>
+              </button>
+              <button id="btn-next-line" onclick="stepLine(1)" title="Next line" class="h-9 px-3 rounded-xl bg-slate-950 hover:bg-indigo-600/30 border border-slate-700 hover:border-indigo-400/60 text-slate-200 hover:text-white text-xs font-extrabold flex items-center justify-center gap-1 transition active:scale-95 disabled:opacity-35 disabled:cursor-not-allowed shrink-0">
+                <span class="hidden xl:inline">Next</span>
+                <i data-lucide="chevron-right" class="w-4 h-4 stroke-[2.5]"></i>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- MODE SWITCHER -->
+        <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-xl gap-1 shrink-0">
+          <button id="btn-mode-study" onclick="setWorkspaceMode('study')" class="px-3.5 py-1.5 rounded-lg text-xs font-black bg-indigo-600 text-white shadow transition">
+            📖 Study Theory
+          </button>
+          <button id="btn-mode-drill" onclick="setWorkspaceMode('drill')" class="px-3.5 py-1.5 rounded-lg text-xs font-bold text-slate-400 hover:text-white transition">
+            🎯 Drill Moves
+          </button>
+        </div>
+      </div>
+
+      <!-- SIDE-BY-SIDE WORKSPACE -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+
+        <!-- LEFT COLUMN: CHESSBOARD + VCR CONTROLS & LINE SWITCHERS -->
+        <div class="lg:col-span-5 bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col items-center justify-between space-y-3.5">
+
+          <!-- LINE HEADER -->
+          <div class="w-full text-center space-y-1.5 border-b border-slate-800 pb-3">
+            <div class="flex flex-wrap items-center justify-center gap-2 text-[11px] font-mono text-slate-400">
+              <span id="active-line-side-pill" class="px-2.5 py-0.5 rounded-md bg-slate-800 text-slate-200 font-bold">Play as White</span>
+              <span>•</span>
+              <span id="active-line-level-pill" class="text-emerald-400 font-bold">Intermediate</span>
+              <span>•</span>
+              <span id="active-line-index-pill" class="text-amber-400 font-bold">Line 1/1</span>
+              <span id="active-line-status-pill" class="hidden px-2 py-0.5 rounded-md bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 font-bold">🏆 Drilled</span>
+            </div>
+            <h3 id="active-line-title" class="text-sm sm:text-base font-extrabold text-white leading-snug">Line Title</h3>
+          </div>
+
+          <!-- CHESSBOARD -->
+          <div class="board-coord-container">
+            <div id="rank-labels" class="board-rank-labels">
+              <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+            </div>
+            <div id="opening-board" class="w-full aspect-square rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+            <div id="file-labels" class="board-file-labels">
+              <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+            </div>
+          </div>
+
+          <!-- VCR NAVIGATION CONTROLS + PREV/NEXT LINE BUTTONS (Study Mode) -->
+          <div id="study-vcr-controls" class="w-full flex items-center justify-between gap-1.5 bg-slate-950 border border-slate-800 px-2.5 py-2 rounded-2xl shadow">
+            <button id="btn-board-prev-line" onclick="stepLine(-1)" title="Switch to previous line" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 hover:text-white font-bold text-[11px] flex items-center gap-1 transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+              <i data-lucide="chevrons-left" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Prev Line</span>
+            </button>
+
+            <div class="flex items-center justify-center gap-1 sm:gap-1.5">
+              <button onclick="goToStart()" title="Go to start (Home)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-mono font-bold text-xs transition active:scale-95">|◀</button>
+              <button onclick="stepBackward()" title="Previous move (Left Arrow)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-mono font-bold text-xs transition active:scale-95">◀</button>
+              <button onclick="flipBoard()" title="Flip board" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 font-bold text-xs transition active:scale-95">⇅ <span class="hidden xl:inline">Flip</span></button>
+              <button onclick="stepForward()" title="Next move (Right Arrow)" class="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-mono font-bold text-xs transition active:scale-95">▶</button>
+              <button onclick="goToEnd()" title="Go to end of line (End)" class="px-2.5 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-200 font-mono font-bold text-xs transition active:scale-95">▶|</button>
+            </div>
+
+            <button id="btn-board-next-line" onclick="stepLine(1)" title="Switch to next line" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 hover:text-white font-bold text-[11px] flex items-center gap-1 transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+              <span class="hidden sm:inline">Next Line</span>
+              <i data-lucide="chevrons-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <!-- QUICK BOARD BAR + PREV/NEXT LINE BUTTONS (Drill Mode) -->
+          <div id="drill-board-footer" class="hidden w-full flex items-center justify-between gap-2 bg-slate-950 border border-slate-800 px-2.5 py-2 rounded-2xl shadow text-xs">
+            <button id="btn-drill-prev-line" onclick="stepLine(-1)" title="Switch to previous line" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 hover:text-white font-bold text-[11px] flex items-center gap-1 transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+              <i data-lucide="chevrons-left" class="w-3.5 h-3.5"></i>
+              <span class="hidden sm:inline">Prev Line</span>
+            </button>
+            <div class="flex items-center gap-2">
+              <span id="drill-turn-badge" class="font-bold text-indigo-300">♔ White to move</span>
+              <button onclick="flipBoard()" class="px-2.5 py-1 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 font-bold transition">⇅ Flip</button>
+            </div>
+            <button id="btn-drill-next-line" onclick="stepLine(1)" title="Switch to next line" class="px-2.5 py-1.5 rounded-xl bg-indigo-600/15 hover:bg-indigo-600/30 border border-indigo-500/30 text-indigo-300 hover:text-white font-bold text-[11px] flex items-center gap-1 transition active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed shrink-0">
+              <span class="hidden sm:inline">Next Line</span>
+              <i data-lucide="chevrons-right" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+        </div>
+
+        <!-- RIGHT COLUMN: ANNOTATED MOVES & VARIATIONS + DRILL FEEDBACK + NOTE SPOTLIGHT -->
+        <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-3xl p-4 sm:p-5 shadow-2xl flex flex-col space-y-3 lg:h-[650px]">
+
+          <!-- PANEL HEADER + PROGRESS + VARIATION BREADCRUMB -->
+          <div class="space-y-2 border-b border-slate-800 pb-3 shrink-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-extrabold uppercase tracking-wider text-slate-200">Annotated Moves & Variations</span>
+                <span id="variation-status-pill" class="px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">● Mainline</span>
+                <button id="btn-return-mainline" onclick="returnToMainline()" class="hidden px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-400/20 hover:bg-amber-400/30 text-amber-300 border border-amber-400/40 transition">↩ Mainline</button>
+              </div>
+              <div class="flex items-center gap-3 text-[11px] font-mono">
+                <span id="move-progress-text" class="text-slate-400 font-bold">Start Position</span>
+                <span id="study-keyboard-hint" class="hidden sm:inline text-[10px] text-slate-500">Click move or ◀ ▶ keys</span>
+              </div>
+            </div>
+
+            <!-- MAINLINE PROGRESS BAR -->
+            <div class="w-full h-1.5 bg-slate-950 rounded-full overflow-hidden border border-slate-800/80">
+              <div id="move-progress-bar" class="h-full bg-gradient-to-r from-indigo-500 to-amber-400 transition-all duration-200" style="width: 0%;"></div>
+            </div>
+          </div>
+
+          <!-- DRILL MODE CONTROLS & FEEDBACK -->
+          <div id="drill-controls-bar" class="hidden bg-slate-950 border border-indigo-500/30 rounded-2xl p-3 space-y-2.5 shrink-0">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs">
+                <span class="font-bold text-slate-400">Train as:</span>
+                <button onclick="setDrillColor('w')" id="drill-color-w" class="px-2.5 py-1 rounded-lg font-bold bg-amber-400 text-blue-950">♔ White</button>
+                <button onclick="setDrillColor('b')" id="drill-color-b" class="px-2.5 py-1 rounded-lg font-bold bg-slate-800 text-slate-300">♚ Black</button>
+                <span id="drill-stats-pill" class="ml-1 px-2 py-0.5 rounded-md bg-slate-900 border border-slate-800 text-[10px] font-mono text-slate-300">Streak: 0</span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <button id="btn-drill-peek" onclick="toggleDrillPeek()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-xs transition">👁 Peek</button>
+                <button onclick="showDrillHint()" class="px-2.5 py-1 rounded-lg bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 font-bold text-xs transition">💡 Hint</button>
+                <button onclick="restartDrill()" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold text-xs transition">🔄 Restart</button>
+              </div>
+            </div>
+            <div id="drill-feedback" class="text-xs font-semibold text-indigo-300 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2">
+              Play the moves on the board!
+            </div>
+          </div>
+
+          <!-- SCROLLABLE ANNOTATED PGN MOVE TREE -->
+          <div id="pgn-tree-container" class="w-full flex-1 min-h-[220px] max-h-[380px] lg:max-h-none bg-slate-950 border border-slate-800 rounded-2xl p-4 text-xs sm:text-[13px] leading-relaxed text-slate-200 overflow-y-auto select-none">
+            <!-- Rendered recursively from PGN tree -->
+          </div>
+
+          <!-- COACH NOTE SPOTLIGHT -->
+          <div id="active-comment-box" class="bg-slate-950 border border-slate-800 rounded-2xl p-3.5 shrink-0 flex items-start gap-3">
+            <div class="px-2 py-1 rounded-lg bg-blue-500/15 border border-blue-500/30 text-blue-300 font-mono text-[11px] font-bold shrink-0" id="spotlight-move-badge">Note</div>
+            <p id="spotlight-comment-text" class="text-xs sm:text-[13px] text-slate-300 leading-relaxed">
+              Click any move or use the ◀ ▶ arrow keys to step through the annotated theory.
+            </p>
+          </div>
+
+        </div>
+
+      </div>
+    </div>
+
+  </main>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, {
+      auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
+    }) : null;
+
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png';
+    const START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+
+    const DEFAULT_TRAINING_METHODS = [
+      {
+        name: 'Openings',
+        icon: '📖',
+        description: 'Master opening theory, annotated sidelines, and interactive repertoire drills.',
+        accent_color: 'amber',
+        order_index: 1
+      },
+      {
+        name: 'Middle game training',
+        icon: '⚔️',
+        description: 'Learn pawn structures, piece maneuvering, attacking plans, and positional strategy.',
+        accent_color: 'indigo',
+        order_index: 2
+      },
+      {
+        name: 'Endgame Training',
+        icon: '🏁',
+        description: 'Study essential king & pawn, rook, and minor-piece endgame techniques.',
+        accent_color: 'emerald',
+        order_index: 3
+      },
+      {
+        name: 'Tactics Training',
+        icon: '⚡',
+        description: 'Sharpen calculation with annotated tactical motifs, combinations, and drills.',
+        accent_color: 'rose',
+        order_index: 4
+      }
+    ];
+
+    const ACCENT_STYLES = {
+      amber:   { iconBg: 'bg-amber-500/15 border-amber-400/30 text-amber-300',     link: 'text-amber-400 group-hover:text-amber-300',     borderHover: 'hover:border-amber-400/60' },
+      indigo:  { iconBg: 'bg-indigo-500/15 border-indigo-400/30 text-indigo-300',   link: 'text-indigo-400 group-hover:text-indigo-300',   borderHover: 'hover:border-indigo-400/60' },
+      emerald: { iconBg: 'bg-emerald-500/15 border-emerald-400/30 text-emerald-300',link: 'text-emerald-400 group-hover:text-emerald-300', borderHover: 'hover:border-emerald-400/60' },
+      rose:    { iconBg: 'bg-rose-500/15 border-rose-400/30 text-rose-300',         link: 'text-rose-400 group-hover:text-rose-300',         borderHover: 'hover:border-rose-400/60' },
+      sky:     { iconBg: 'bg-sky-500/15 border-sky-400/30 text-sky-300',             link: 'text-sky-400 group-hover:text-sky-300',             borderHover: 'hover:border-sky-400/60' },
+      purple:  { iconBg: 'bg-purple-500/15 border-purple-400/30 text-purple-300',   link: 'text-purple-400 group-hover:text-purple-300',   borderHover: 'hover:border-purple-400/60' }
+    };
+
+    // =========================================================================
+    // AUTHENTICATION & WIX SESSION RESTORE (MATCHES COMPUTER V1.8)
+    // =========================================================================
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !(stu.id || stu.student_id)) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = {
+                  id: parsed.id || parsed.student_id,
+                  student_id: parsed.student_id || parsed.id,
+                  f_name: parsed.f_name || parsed.name || 'Student',
+                  l_name: parsed.l_name || ''
+                };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      const resolvedId = stu ? String(stu.id || stu.student_id || '').trim() : '';
+      if (resolvedId && !['STU-PLAYER', 'STU-TEST', 'STU-STUDENT'].includes(resolvedId)) {
+        stu.id = resolvedId;
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(stu)); } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    let currentStudent = getAuthenticatedStudent();
+    let portalInitialized = false;
+
+    function getProgressStorageKey() {
+      const sid = (currentStudent && (currentStudent.student_id || currentStudent.id)) || 'default';
+      return `gambit_training_progress_${sid}`;
+    }
+
+    function loadProgressMap() {
+      try {
+        return JSON.parse(localStorage.getItem(getProgressStorageKey()) || '{}') || {};
+      } catch(e) { return {}; }
+    }
+
+    function markLineProgress(studyId, field) {
+      if (!studyId) return;
+      try {
+        const key = getProgressStorageKey();
+        const map = loadProgressMap();
+        if (!map[studyId]) map[studyId] = {};
+        map[studyId][field] = true;
+        localStorage.setItem(key, JSON.stringify(map));
+      } catch(e) {}
+    }
+
+    function initAuthenticatedTrainingPortal() {
+      if (!currentStudent || !currentStudent.id) return;
+      const fullName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+      $('#student-name-header').text(fullName);
+      $('#hero-student-name').text(currentStudent.f_name || 'Student');
+
+      if (!portalInitialized) {
+        portalInitialized = true;
+        renderTrainingsHub();
+        fetchAllTrainingData();
+
+        if (supabaseClient) {
+          try {
+            supabaseClient
+              .channel('realtime:opening_studies_student')
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'opening_studies' }, () => fetchAllTrainingData())
+              .on('postgres_changes', { event: '*', schema: 'public', table: 'training_methods' }, () => fetchAllTrainingData())
+              .subscribe();
+          } catch(e) {}
+        }
+
+        try {
+          const bc = new BroadcastChannel('gambit_openings_sync');
+          bc.onmessage = () => { fetchAllTrainingData(); };
+        } catch(e) {}
+      } else {
+        renderTrainingsHub();
+      }
+    }
+
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        const resolvedId = String(s.id || s.student_id || '').trim();
+        if (!resolvedId || ['STU-PLAYER', 'STU-TEST', 'STU-STUDENT'].includes(resolvedId)) return;
+
+        currentStudent = {
+          id: resolvedId,
+          student_id: String(s.student_id || resolvedId),
+          f_name: s.f_name || s.name || 'Student',
+          l_name: s.l_name || ''
+        };
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent)); } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        initAuthenticatedTrainingPortal();
+      }
+    });
+
+    function logoutStudent() {
+      try {
+        localStorage.removeItem('gambit_current_student');
+      } catch(e) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'STUDENT_LOGGED_OUT' }, '*');
+      }
+      window.top.location.replace('https://www.gambitchessacademy.com/students-portal');
+    }
+
+    // =========================================================================
+    // SUBTLE WEB AUDIO MOVE SOUNDS
+    // =========================================================================
+    let soundMuted = false;
+    try { soundMuted = localStorage.getItem('gambit_trainings_muted') === '1'; } catch(e) {}
+    let audioCtx = null;
+
+    function playTone(freq, duration = 0.06, type = 'sine', vol = 0.08) {
+      if (soundMuted) return;
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        if (!audioCtx) audioCtx = new Ctx();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + duration);
+      } catch(e) {}
+    }
+
+    function playMoveSound(san, kind = 'move') {
+      if (kind === 'error') { playTone(165, 0.14, 'sawtooth', 0.06); return; }
+      if (kind === 'win') {
+        playTone(523.25, 0.09, 'triangle', 0.08);
+        setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.08), 80);
+        return;
+      }
+      if (san && san.includes('x')) playTone(290, 0.07, 'triangle', 0.09);
+      else playTone(410, 0.05, 'sine', 0.07);
+    }
+
+    function toggleSound() {
+      soundMuted = !soundMuted;
+      try { localStorage.setItem('gambit_trainings_muted', soundMuted ? '1' : '0'); } catch(e) {}
+      $('#btn-sound-toggle').text(soundMuted ? '🔇' : '🔊');
+    }
+
+    const state = {
+      trainingMethods: [...DEFAULT_TRAINING_METHODS],
+      activeTrainingType: null,
+      allStudies: [],
+      openingsMap: {},
+      selectedOpeningName: null,
+      dirSearch: '',
+      dirLevel: 'All',
+      activeStudy: null,
+      treeRoot: null,
+      nodeMap: {},
+      mainlineLength: 0,
+      currentNode: null,
+      board: null,
+      orientation: 'white',
+      mode: 'study', // 'study' | 'drill'
+      drillColor: 'w',
+      drillRevealedIds: new Set(),
+      drillPeekAll: false,
+      drillStreak: 0,
+      drillMistakes: 0,
+      selectedSquare: null,
+      pendingPromotion: null,
+      isDrillBusy: false
+    };
+
+    function navTo(page) {
+      let targetPath = (page === 'hub')
+        ? '/students-portal'
+        : ((page === 'blindfold') ? '/blind-fold-games' : `/students-portal-${page}`);
+      let targetUrl = `https://www.gambitchessacademy.com${targetPath}`;
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'NAVIGATE', url: targetPath, page: page }, '*');
+      }
+      window.top.location.href = targetUrl;
+    }
+
+    function showToast(msg, type = 'info') {
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      $('#toast-container').append(toast);
+      setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
+    }
+
+    // =========================================================================
+    // RECURSIVE PGN TREE PARSER
+    // =========================================================================
+    const NAG_MAP = {
+      '$1': '!', '$2': '?', '$3': '!!', '$4': '??', '$5': '!?', '$6': '?!'
+    };
+
+    function tokenizePgnBody(body) {
+      const tokens = [];
+      let i = 0;
+      const len = body.length;
+
+      while (i < len) {
+        const ch = body[i];
+
+        if (/\s/.test(ch)) { i++; continue; }
+
+        if (ch === '{') {
+          const end = body.indexOf('}', i + 1);
+          const text = end === -1 ? body.slice(i + 1) : body.slice(i + 1, end);
+          tokens.push({ type: 'comment', text: text.trim() });
+          i = end === -1 ? len : end + 1;
+          continue;
+        }
+
+        if (ch === ';') {
+          const end = body.indexOf('\n', i + 1);
+          const text = end === -1 ? body.slice(i + 1) : body.slice(i + 1, end);
+          tokens.push({ type: 'comment', text: text.trim() });
+          i = end === -1 ? len : end + 1;
+          continue;
+        }
+
+        if (ch === '(') { tokens.push({ type: 'var_start' }); i++; continue; }
+        if (ch === ')') { tokens.push({ type: 'var_end' }); i++; continue; }
+
+        let j = i;
+        while (j < len && !/[\s{}();]/.test(body[j])) j++;
+        let word = body.slice(i, j);
+        i = j;
+
+        if (!word) continue;
+        if (/^(1-0|0-1|1\/2-1\/2|\*)$/.test(word)) {
+          tokens.push({ type: 'result', text: word });
+          continue;
+        }
+        if (/^\$\d+$/.test(word)) {
+          tokens.push({ type: 'nag', text: NAG_MAP[word] || '' });
+          continue;
+        }
+        if (/^\d+\.+$/.test(word) || /^\.+$/.test(word)) continue;
+
+        const attachedMatch = word.match(/^(\d+\.+)(.+)$/);
+        if (attachedMatch) word = attachedMatch[2];
+
+        tokens.push({ type: 'move', san: word });
+      }
+      return tokens;
+    }
+
+    function parsePgnToTree(pgnText) {
+      const headers = {};
+      let body = (pgnText || '').replace(/\r\n/g, '\n').replace(/^\uFEFF/, '');
+
+      body = body.replace(/^\s*\[([A-Za-z0-9_]+)\s+"([^"]*)"\]\s*$/gm, (_, k, v) => {
+        headers[k] = v;
+        return '';
+      });
+
+      const initialFen = headers.FEN || START_FEN;
+      let nodeCounter = 0;
+      const nodeMap = {};
+
+      const root = {
+        id: 'node_0',
+        parent: null,
+        fen: initialFen,
+        san: null,
+        from: null,
+        to: null,
+        color: null,
+        moveNumber: 0,
+        ply: 0,
+        nag: '',
+        comment: '',
+        children: []
+      };
+      nodeMap[root.id] = root;
+
+      const tokens = tokenizePgnBody(body);
+      let currentNode = root;
+      const stack = [];
+
+      for (let t of tokens) {
+        if (t.type === 'comment') {
+          if (currentNode) {
+            currentNode.comment = currentNode.comment ? `${currentNode.comment} ${t.text}` : t.text;
+          }
+        } else if (t.type === 'nag') {
+          if (currentNode && currentNode.san) {
+            currentNode.nag = t.text;
+          }
+        } else if (t.type === 'var_start') {
+          stack.push(currentNode);
+          currentNode = currentNode.parent || root;
+        } else if (t.type === 'var_end') {
+          if (stack.length > 0) {
+            currentNode = stack.pop();
+          }
+        } else if (t.type === 'move') {
+          let rawSan = t.san.replace(/^0-0-0/, 'O-O-O').replace(/^0-0/, 'O-O');
+          let nag = '';
+          const nagMatch = rawSan.match(/([!?]+)$/);
+          if (nagMatch) {
+            nag = nagMatch[1];
+            rawSan = rawSan.slice(0, -nag.length);
+          }
+
+          const chess = new Chess(currentNode.fen);
+          const turnBefore = chess.turn();
+          const fullMoveNum = parseInt(currentNode.fen.split(' ')[5] || '1', 10);
+
+          let moveObj = chess.move(rawSan, { sloppy: true });
+          if (!moveObj) continue;
+
+          let existing = currentNode.children.find(c => c.san === moveObj.san);
+          if (existing) {
+            currentNode = existing;
+            continue;
+          }
+
+          nodeCounter++;
+          const newNode = {
+            id: `node_${nodeCounter}`,
+            parent: currentNode,
+            fen: chess.fen(),
+            san: moveObj.san,
+            from: moveObj.from,
+            to: moveObj.to,
+            color: turnBefore,
+            moveNumber: fullMoveNum,
+            ply: currentNode.ply + 1,
+            nag: nag,
+            comment: '',
+            children: []
+          };
+          nodeMap[newNode.id] = newNode;
+          currentNode.children.push(newNode);
+          currentNode = newNode;
+        }
+      }
+
+      let mainlineLength = 0;
+      let cur = root;
+      while (cur.children.length > 0) {
+        mainlineLength++;
+        cur = cur.children[0];
+      }
+
+      return { headers, root, nodeMap, mainlineLength };
+    }
+
+    function getPreviewBoardFen(pgnText, trainingType) {
+      try {
+        const { headers, root } = parsePgnToTree(pgnText);
+        if (headers.FEN || (trainingType || 'Openings').toLowerCase() !== 'openings') {
+          return root.fen;
+        }
+        let cur = root;
+        let steps = 0;
+        while (cur.children.length > 0 && steps < 16) {
+          cur = cur.children[0];
+          steps++;
+        }
+        return cur.fen;
+      } catch(e) {
+        return START_FEN;
+      }
+    }
+
+    // =========================================================================
+    // FETCH TRAINING METHODS & STUDIES FROM SUPABASE
+    // =========================================================================
+    async function fetchAllTrainingData() {
+      if (!supabaseClient || !currentStudent || !currentStudent.id) return;
+      try {
+        const studiesRes = await supabaseClient
+          .from('opening_studies')
+          .select('*')
+          .order('order_index', { ascending: true })
+          .order('created_at', { ascending: true });
+
+        if (!studiesRes.error) {
+          state.allStudies = studiesRes.data || [];
+        }
+
+        let methodsList = null;
+        try {
+          const methodsRes = await supabaseClient
+            .from('training_methods')
+            .select('*')
+            .order('order_index', { ascending: true })
+            .order('created_at', { ascending: true });
+
+          if (!methodsRes.error && methodsRes.data && methodsRes.data.length > 0) {
+            methodsList = methodsRes.data;
+          }
+        } catch(e) {}
+
+        const baseMethods = methodsList ? [...methodsList] : [...DEFAULT_TRAINING_METHODS];
+        const existingNames = new Set(baseMethods.map(m => m.name.toLowerCase()));
+
+        state.allStudies.forEach(row => {
+          const t = (row.training_type || 'Openings').trim();
+          if (t && !existingNames.has(t.toLowerCase())) {
+            existingNames.add(t.toLowerCase());
+            baseMethods.push({
+              name: t,
+              icon: '📘',
+              description: `Study annotated lessons and interactive drills for ${t}.`,
+              accent_color: 'sky',
+              order_index: baseMethods.length + 1
+            });
+          }
+        });
+
+        state.trainingMethods = baseMethods;
+        $('#openings-count-badge').text(`${state.trainingMethods.length} Modules`);
+
+        renderTrainingsHub();
+
+        if (state.activeTrainingType) {
+          rebuildOpeningsMapForActiveTraining();
+          if (!$('#directory-screen').hasClass('hidden')) {
+            renderDirectory();
+          }
+          if (!$('#study-screen').hasClass('hidden')) {
+            renderStudyDropdowns();
+          }
+        }
+      } catch(e) {
+        console.warn(e);
+      }
+    }
+
+    function getStudyTrainingType(study) {
+      return (study.training_type || 'Openings').trim();
+    }
+
+    // =========================================================================
+    // SCREEN 0: TRAININGS HUB RENDERER & NAVIGATION
+    // =========================================================================
+    function showTrainingsHub() {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+      state.activeTrainingType = null;
+      $('#directory-screen').addClass('hidden');
+      $('#study-screen').addClass('hidden');
+      $('#trainings-hub-screen').removeClass('hidden');
+      renderTrainingsHub();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderTrainingsHub() {
+      const grid = $('#training-methods-grid').empty();
+      const progressMap = loadProgressMap();
+
+      state.trainingMethods.forEach(method => {
+        const style = ACCENT_STYLES[method.accent_color] || ACCENT_STYLES.amber;
+        const linesForMethod = state.allStudies.filter(s => getStudyTrainingType(s).toLowerCase() === method.name.toLowerCase());
+        const chaptersCount = new Set(linesForMethod.map(s => (s.opening_name || 'General').trim())).size;
+        const drilledCount = linesForMethod.filter(s => progressMap[s.id]?.drilled).length;
+
+        let countBadge = `<span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono font-bold text-slate-500">0 Lines</span>`;
+        if (linesForMethod.length > 0) {
+          const drillTxt = drilledCount > 0 ? ` • ${drilledCount}/${linesForMethod.length} 🏆` : '';
+          countBadge = `<span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-800 text-[10px] font-mono font-bold text-slate-300">${chaptersCount} Topic${chaptersCount === 1 ? '' : 's'} • ${linesForMethod.length} Line${linesForMethod.length === 1 ? '' : 's'}${drillTxt}</span>`;
+        }
+
+        const card = $(`
+          <div class="group bg-slate-900 border border-slate-800 ${style.borderHover} rounded-3xl p-6 shadow-xl transition cursor-pointer flex flex-col justify-between min-h-[210px] select-none hover:-translate-y-0.5">
+            <div>
+              <div class="flex items-start justify-between gap-3 mb-4">
+                <div class="w-12 h-12 rounded-2xl border ${style.iconBg} flex items-center justify-center text-2xl shadow-inner shrink-0">
+                  ${escapeHtml(method.icon || '📖')}
+                </div>
+                ${countBadge}
+              </div>
+              <h3 class="text-lg font-extrabold text-white tracking-tight">${escapeHtml(method.name)}</h3>
+              <p class="text-xs text-slate-400 mt-2 leading-relaxed">
+                ${escapeHtml(method.description || `Explore structured lessons and interactive drills for ${method.name}.`)}
+              </p>
+            </div>
+            <div class="mt-5 pt-3 border-t border-slate-800/70 flex items-center justify-between">
+              <span class="text-xs font-extrabold ${style.link} transition flex items-center gap-1.5">
+                Open ${escapeHtml(method.name)} <span>→</span>
+              </span>
+            </div>
+          </div>
+        `);
+
+        card.on('click', () => openTrainingModule(method.name));
+        grid.append(card);
+      });
+    }
+
+    function openTrainingModule(methodName) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+
+      state.activeTrainingType = methodName;
+      state.selectedOpeningName = null;
+      state.dirSearch = '';
+      state.dirLevel = 'All';
+      $('#dir-search-input').val('');
+      updateLevelFilterButtons();
+      rebuildOpeningsMapForActiveTraining();
+
+      const methodMeta = state.trainingMethods.find(m => m.name.toLowerCase() === methodName.toLowerCase());
+      const icon = methodMeta ? methodMeta.icon : '📖';
+      $('#directory-module-heading').text(`${icon} ${methodName}`);
+      $('#btn-back-directory-label').text(`Back to ${methodName}`);
+
+      $('#trainings-hub-screen').addClass('hidden');
+      $('#study-screen').addClass('hidden');
+      $('#directory-screen').removeClass('hidden');
+
+      renderDirectory();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function setDirectoryLevelFilter(lvl) {
+      state.dirLevel = lvl;
+      updateLevelFilterButtons();
+      onDirectoryFilterChange();
+    }
+
+    function updateLevelFilterButtons() {
+      $('.dir-lvl-btn').each(function() {
+        const isAct = $(this).attr('data-level') === state.dirLevel;
+        $(this)
+          .toggleClass('bg-amber-400 text-blue-950', isAct)
+          .toggleClass('bg-slate-950 border border-slate-800 text-slate-400', !isAct);
+      });
+    }
+
+    function onDirectoryFilterChange() {
+      state.dirSearch = ($('#dir-search-input').val() || '').trim().toLowerCase();
+      rebuildOpeningsMapForActiveTraining();
+      renderDirectory();
+    }
+
+    function rebuildOpeningsMapForActiveTraining() {
+      const map = {};
+      const activeLower = (state.activeTrainingType || 'Openings').toLowerCase();
+      const allForModule = state.allStudies.filter(item => getStudyTrainingType(item).toLowerCase() === activeLower);
+
+      const filtered = allForModule.filter(item => {
+        if (state.dirLevel !== 'All' && (item.level || 'Intermediate') !== state.dirLevel) return false;
+        if (state.dirSearch) {
+          const hay = [
+            item.opening_name || '',
+            item.line_title || '',
+            item.description || '',
+            (item.tags || []).join(' ')
+          ].join(' ').toLowerCase();
+          if (!hay.includes(state.dirSearch)) return false;
+        }
+        return true;
+      });
+
+      filtered.forEach(item => {
+        const name = (item.opening_name || 'General Topics').trim();
+        if (!map[name]) {
+          map[name] = {
+            name,
+            level: item.level || 'Intermediate',
+            description: item.description || '',
+            lines: []
+          };
+        }
+        map[name].lines.push(item);
+      });
+
+      state.openingsMap = map;
+      const names = Object.keys(map);
+      if (!state.selectedOpeningName || !map[state.selectedOpeningName]) {
+        state.selectedOpeningName = names[0] || null;
+      }
+
+      $('#directory-module-stats').text(`${names.length} Chapter${names.length === 1 ? '' : 's'} • ${filtered.length} Line${filtered.length === 1 ? '' : 's'}`);
+    }
+
+    function selectOpening(openingName) {
+      state.selectedOpeningName = openingName;
+      renderDirectory();
+    }
+
+    // =========================================================================
+    // SCREEN 1: MODULE DIRECTORY RENDERER
+    // =========================================================================
+    function renderDirectory() {
+      const names = Object.keys(state.openingsMap);
+      const listEl = $('#opening-cards-list').empty();
+      const feedEl = $('#lines-feed-container').empty();
+      const progressMap = loadProgressMap();
+
+      if (!names.length) {
+        const isFiltered = state.dirSearch || state.dirLevel !== 'All';
+        listEl.append(`<div class="p-6 text-slate-500 text-xs text-center bg-slate-900 rounded-2xl border border-slate-800">${isFiltered ? 'No matching chapters.' : `No chapters yet in ${escapeHtml(state.activeTrainingType || 'this module')}.`}</div>`);
+        feedEl.append(`
+          <div class="p-12 text-center bg-slate-900 rounded-3xl border border-slate-800 space-y-3">
+            <div class="text-3xl">${isFiltered ? '🔍' : '📚'}</div>
+            <h3 class="text-base font-extrabold text-white">${isFiltered ? 'No lines match your filter' : `No lessons uploaded for ${escapeHtml(state.activeTrainingType || 'this module')} yet`}</h3>
+            <p class="text-xs text-slate-400 max-w-md mx-auto">${isFiltered ? 'Try clearing the search box or switching the difficulty filter back to All.' : `Once your coach uploads ${escapeHtml(state.activeTrainingType || 'training')} PGNs from the Super User portal, they will appear here automatically.`}</p>
+            ${isFiltered
+              ? `<button onclick="setDirectoryLevelFilter('All'); $('#dir-search-input').val(''); onDirectoryFilterChange();" class="mt-2 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-bold text-xs transition">Reset Filters</button>`
+              : `<button onclick="showTrainingsHub()" class="mt-2 px-4 py-2 rounded-xl bg-amber-400 hover:bg-amber-300 text-blue-950 font-black text-xs transition">← Back to Trainings</button>`}
+          </div>
+        `);
+        return;
+      }
+
+      names.forEach(name => {
+        const op = state.openingsMap[name];
+        const isSel = state.selectedOpeningName === name;
+        const drilledInChapter = op.lines.filter(l => progressMap[l.id]?.drilled).length;
+        const card = $(`
+          <div class="p-3.5 rounded-2xl border ${isSel ? 'border-amber-400 bg-amber-500/10 shadow-lg' : 'border-slate-800 bg-slate-900'} cursor-pointer hover:border-slate-700 transition select-none">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[10px] font-bold text-emerald-400 font-mono">${escapeHtml(op.level)}</span>
+              ${drilledInChapter > 0 ? `<span class="text-[10px] font-mono text-amber-300 font-bold">${drilledInChapter}/${op.lines.length} 🏆</span>` : ''}
+            </div>
+            <h4 class="text-sm font-extrabold text-white mt-0.5">${escapeHtml(op.name)}</h4>
+            <span class="text-xs text-slate-400 font-mono">Lines: ${op.lines.length}</span>
+          </div>
+        `);
+        card.on('click', () => selectOpening(name));
+        listEl.append(card);
+      });
+
+      const currentOp = state.openingsMap[state.selectedOpeningName];
+      if (!currentOp) return;
+
+      currentOp.lines.forEach((line, idx) => {
+        const previewFen = getPreviewBoardFen(line.pgn, state.activeTrainingType);
+        const parsedPreview = parsePgnToTree(line.pgn);
+        const fenTurnIsBlack = parsedPreview.headers.FEN && new Chess(parsedPreview.root.fen).turn() === 'b';
+        const previewOrient = ((line.side || 'White').toLowerCase() === 'black' || fenTurnIsBlack) ? 'black' : 'white';
+
+        const tagsHtml = (line.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full border border-slate-700 text-[10px] text-slate-300 font-mono">${escapeHtml(t)}</span>`).join(' ');
+        const sideBadge = previewOrient === 'black'
+          ? '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-800 text-slate-200 border border-slate-700">♚ Black</span>'
+          : '<span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-slate-100 text-slate-900">♔ White</span>';
+
+        const prog = progressMap[line.id] || {};
+        const progBadge = prog.drilled
+          ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">🏆 Drilled</span>'
+          : (prog.studied ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">✓ Studied</span>' : '');
+
+        feedEl.append(`
+          <div onclick="enterOpeningStudy('${line.id}')" class="p-4 bg-slate-900 border border-slate-800 hover:border-indigo-500 rounded-3xl flex flex-col sm:flex-row items-center gap-4 cursor-pointer transition shadow-lg group">
+            <div id="mini-board-${idx}" class="w-32 h-32 rounded-xl overflow-hidden border border-slate-800 shrink-0 pointer-events-none"></div>
+            <div class="flex-1 min-w-0">
+              <div class="text-[10px] font-mono text-amber-400 font-bold mb-0.5">${escapeHtml(currentOp.name)} • Line #${idx + 1}</div>
+              <h3 class="text-base font-extrabold text-white group-hover:text-amber-400 transition">${escapeHtml(line.line_title)}</h3>
+              <p class="text-xs text-slate-400 mt-1 line-clamp-2">${escapeHtml(line.description || 'Study annotated theory and drill key moves.')}</p>
+              <div class="flex flex-wrap items-center gap-2 mt-3">
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">${escapeHtml(line.level || 'Intermediate')}</span>
+                ${sideBadge}
+                ${progBadge}
+                ${tagsHtml}
+              </div>
+            </div>
+            <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition shrink-0">Open Theory ➔</button>
+          </div>
+        `);
+
+        setTimeout(() => {
+          if (!$(`#mini-board-${idx}`).length) return;
+          Chessboard(`mini-board-${idx}`, {
+            position: previewFen,
+            orientation: previewOrient,
+            showNotation: false,
+            draggable: false,
+            pieceTheme: PIECE_THEME
+          });
+        }, 60);
+      });
+    }
+
+    // =========================================================================
+    // SCREEN 2: STUDY WORKSPACE & DROPDOWNS
+    // =========================================================================
+    function enterOpeningStudy(studyId) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+
+      const study = state.allStudies.find(s => s.id === studyId);
+      if (!study) return;
+
+      state.activeTrainingType = getStudyTrainingType(study);
+      state.dirSearch = '';
+      state.dirLevel = 'All';
+      rebuildOpeningsMapForActiveTraining();
+      state.selectedOpeningName = (study.opening_name || 'General Topics').trim();
+
+      $('#btn-back-directory-label').text(`Back to ${state.activeTrainingType}`);
+      $('#study-chapter-dropdown-label').text(`${state.activeTrainingType} Chapter`);
+
+      $('#trainings-hub-screen').addClass('hidden');
+      $('#directory-screen').addClass('hidden');
+      $('#study-screen').removeClass('hidden');
+
+      renderStudyDropdowns();
+      loadStudyLine(studyId);
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function exitStudy() {
+      $('#study-screen').addClass('hidden');
+      $('#directory-screen').removeClass('hidden');
+      renderDirectory();
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderStudyDropdowns() {
+      const openingSelect = $('#study-opening-select').empty();
+      const lineSelect = $('#study-line-select').empty();
+      const progressMap = loadProgressMap();
+
+      const names = Object.keys(state.openingsMap);
+      names.forEach(name => {
+        const count = state.openingsMap[name].lines.length;
+        const opt = $('<option>').val(name).text(`${name} (${count})`);
+        if (name === state.selectedOpeningName) opt.prop('selected', true);
+        openingSelect.append(opt);
+      });
+
+      const op = state.openingsMap[state.selectedOpeningName];
+      if (!op) return;
+
+      const activeId = state.activeStudy ? state.activeStudy.id : null;
+      let activeIdx = 0;
+
+      op.lines.forEach((line, idx) => {
+        const sideLabel = (line.side || 'White') === 'Black' ? '♚ Black' : '♔ White';
+        const doneTag = progressMap[line.id]?.drilled ? ' 🏆' : (progressMap[line.id]?.studied ? ' ✓' : '');
+        const opt = $('<option>').val(line.id).text(`${idx + 1}. ${line.line_title} (${sideLabel})${doneTag}`);
+        if (line.id === activeId) {
+          opt.prop('selected', true);
+          activeIdx = idx;
+        }
+        lineSelect.append(opt);
+      });
+
+      $('#active-line-index-pill').text(`Line ${activeIdx + 1} / ${op.lines.length}`);
+
+      const atStart = activeIdx <= 0;
+      const atEnd = activeIdx >= op.lines.length - 1;
+      $('#btn-prev-line, #btn-board-prev-line, #btn-drill-prev-line').prop('disabled', atStart);
+      $('#btn-next-line, #btn-board-next-line, #btn-drill-next-line').prop('disabled', atEnd);
+    }
+
+    function onOpeningDropdownChange(openingName) {
+      if (!state.openingsMap[openingName]) return;
+      state.selectedOpeningName = openingName;
+      const firstLine = state.openingsMap[openingName].lines[0];
+      if (firstLine) {
+        loadStudyLine(firstLine.id);
+      }
+    }
+
+    function onLineDropdownChange(studyId) {
+      loadStudyLine(studyId);
+    }
+
+    function stepLine(delta) {
+      const op = state.openingsMap[state.selectedOpeningName];
+      if (!op || !state.activeStudy) return;
+      const curIdx = op.lines.findIndex(l => l.id === state.activeStudy.id);
+      const nextIdx = curIdx + delta;
+      if (nextIdx >= 0 && nextIdx < op.lines.length) {
+        loadStudyLine(op.lines[nextIdx].id);
+      }
+    }
+
+    function loadStudyLine(studyId) {
+      const study = state.allStudies.find(s => s.id === studyId);
+      if (!study) return;
+
+      state.activeStudy = study;
+      state.selectedOpeningName = (study.opening_name || 'General Topics').trim();
+      markLineProgress(study.id, 'studied');
+
+      const parsed = parsePgnToTree(study.pgn);
+      state.treeRoot = parsed.root;
+      state.nodeMap = parsed.nodeMap;
+      state.mainlineLength = parsed.mainlineLength;
+      state.currentNode = parsed.root;
+
+      const hasCustomFen = !!parsed.headers.FEN;
+      const fenTurn = new Chess(parsed.root.fen).turn();
+      const effectiveSide = (hasCustomFen && fenTurn === 'b') ? 'Black' : (study.side || 'White');
+
+      $('#active-line-title').text(study.line_title);
+      $('#active-line-side-pill').text(`Play as ${effectiveSide}`);
+      $('#active-line-level-pill').text(study.level || 'Intermediate');
+
+      const isDrilled = !!loadProgressMap()[study.id]?.drilled;
+      $('#active-line-status-pill').toggleClass('hidden', !isDrilled);
+
+      state.orientation = effectiveSide.toLowerCase() === 'black' ? 'black' : 'white';
+      state.drillColor = state.orientation === 'black' ? 'b' : 'w';
+      updateDrillColorButtons();
+
+      initOrResetBoard();
+      renderStudyDropdowns();
+
+      if (state.mode === 'drill') {
+        restartDrill();
+      } else {
+        renderPgnTree();
+        goToNode(state.treeRoot, false);
+      }
+    }
+
+    function initOrResetBoard() {
+      updateCoordinates(state.orientation);
+      if (!state.board) {
+        state.board = Chessboard('opening-board', {
+          position: state.treeRoot ? state.treeRoot.fen : START_FEN,
+          orientation: state.orientation,
+          draggable: true,
+          showNotation: false,
+          pieceTheme: PIECE_THEME,
+          onDragStart: (source, piece) => {
+            if (state.mode !== 'drill' || state.isDrillBusy) return false;
+            const chess = new Chess(state.currentNode.fen);
+            if (chess.turn() !== state.drillColor) return false;
+            if ((chess.turn() === 'w' && piece.startsWith('b')) || (chess.turn() === 'b' && piece.startsWith('w'))) return false;
+          },
+          onDrop: (source, target) => {
+            if (source === target) return 'snapback';
+            return handleDrillPlayerMove(source, target);
+          },
+          onSnapEnd: () => {
+            if (state.currentNode) state.board.position(state.currentNode.fen, false);
+          }
+        });
+
+        $('#opening-board').on('click', '.square-55d63', function() {
+          if (state.mode !== 'drill' || state.isDrillBusy) return;
+          const sq = $(this).attr('data-square');
+          if (sq) handleDrillSquareTap(sq);
+        });
+      } else {
+        state.board.orientation(state.orientation);
+      }
+      setTimeout(() => { if (state.board) state.board.resize(); }, 80);
+    }
+
+    // =========================================================================
+    // NODE NAVIGATION + SPOTLIGHT + BREADCRUMB
+    // =========================================================================
+    function getBranchInfo(node) {
+      let cur = node;
+      let branchPoint = null;
+      while (cur && cur.parent) {
+        if (cur.parent.children[0].id !== cur.id) {
+          branchPoint = cur.parent;
+        }
+        cur = cur.parent;
+      }
+      return { isSideline: !!branchPoint, branchPoint };
+    }
+
+    function returnToMainline() {
+      if (!state.currentNode) return;
+      const { branchPoint } = getBranchInfo(state.currentNode);
+      if (branchPoint && branchPoint.children.length > 0) {
+        goToNode(branchPoint.children[0]);
+      }
+    }
+
+    function goToNode(node, withSound = true) {
+      if (!node) return;
+      state.currentNode = node;
+
+      if (state.board) {
+        state.board.position(node.fen, false);
+      }
+      if (withSound && node.san) {
+        playMoveSound(node.san, 'move');
+      }
+      highlightLastMoveSquares(node);
+
+      $('.pgn-move-token').removeClass('pgn-move-active');
+      const activeToken = $(`.pgn-move-token[data-node-id="${node.id}"]`);
+      if (activeToken.length) {
+        activeToken.addClass('pgn-move-active');
+        const container = $('#pgn-tree-container')[0];
+        const el = activeToken[0];
+        if (container && el) {
+          const top = el.offsetTop - container.offsetTop;
+          if (top < container.scrollTop || top > container.scrollTop + container.clientHeight - 48) {
+            container.scrollTo({ top: Math.max(0, top - 65), behavior: 'smooth' });
+          }
+        }
+      }
+
+      const { isSideline } = getBranchInfo(node);
+      if (isSideline) {
+        $('#variation-status-pill')
+          .attr('class', 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30')
+          .text('⑂ Sideline');
+        $('#btn-return-mainline').removeClass('hidden');
+      } else {
+        $('#variation-status-pill')
+          .attr('class', 'px-2 py-0.5 rounded-md text-[10px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30')
+          .text('● Mainline');
+        $('#btn-return-mainline').addClass('hidden');
+      }
+
+      const total = state.mainlineLength || 0;
+      const pct = total > 0 ? Math.min(100, Math.round((node.ply / total) * 100)) : 0;
+      $('#move-progress-bar').css('width', `${pct}%`);
+      if (node.ply === 0) {
+        $('#move-progress-text').text('Start Position');
+      } else {
+        const moveLabel = node.color === 'w' ? `${node.moveNumber}. ${node.san}` : `${node.moveNumber}... ${node.san}`;
+        $('#move-progress-text').text(isSideline ? `${moveLabel} (Variation)` : `${moveLabel} • ${node.ply}/${total}`);
+      }
+
+      updateCommentSpotlight(node);
+
+      const turn = new Chess(node.fen).turn();
+      $('#drill-turn-badge').text(turn === 'w' ? '♔ White to move' : '♚ Black to move');
+    }
+
+    function updateCommentSpotlight(node) {
+      const badgeEl = $('#spotlight-move-badge');
+      const textEl = $('#spotlight-comment-text');
+
+      if (!node || node.ply === 0) {
+        badgeEl.text('Start');
+        if (node && node.comment) {
+          textEl.removeClass('text-slate-500 italic').addClass('text-slate-200').text(node.comment);
+        } else {
+          textEl.addClass('text-slate-500 italic').removeClass('text-slate-200')
+            .text(state.activeStudy?.description || 'Click any move or use the ◀ ▶ arrow keys to step through the annotated theory.');
+        }
+        return;
+      }
+
+      const label = node.color === 'w' ? `${node.moveNumber}. ${node.san}${node.nag || ''}` : `${node.moveNumber}... ${node.san}${node.nag || ''}`;
+      badgeEl.text(label);
+
+      if (node.comment) {
+        textEl.removeClass('text-slate-500 italic').addClass('text-blue-200').text(node.comment);
+      } else {
+        textEl.addClass('text-slate-500 italic').removeClass('text-blue-200')
+          .text('No coach note on this move — continue stepping through the line or explore a variation.');
+      }
+    }
+
+    function highlightLastMoveSquares(node) {
+      $('#opening-board .square-55d63').removeClass('highlight-last-move highlight-selected highlight-hint');
+      if (node && node.from && node.to) {
+        $(`#opening-board .square-${node.from}`).addClass('highlight-last-move');
+        $(`#opening-board .square-${node.to}`).addClass('highlight-last-move');
+      }
+    }
+
+    function goToStart() { if (state.treeRoot) goToNode(state.treeRoot, false); }
+    function stepBackward() { if (state.currentNode && state.currentNode.parent) goToNode(state.currentNode.parent, false); }
+    function stepForward() { if (state.currentNode && state.currentNode.children.length > 0) goToNode(state.currentNode.children[0], true); }
+    function goToEnd() {
+      let cur = state.currentNode || state.treeRoot;
+      while (cur && cur.children.length > 0) cur = cur.children[0];
+      if (cur) goToNode(cur, true);
+    }
+
+    function flipBoard() {
+      if (!state.board) return;
+      state.board.flip();
+      state.orientation = state.board.orientation();
+      updateCoordinates(state.orientation);
+    }
+
+    function updateCoordinates(orient) {
+      if (orient === 'black') {
+        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
+        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
+      } else {
+        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
+        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
+      }
+    }
+
+    // =========================================================================
+    // RECURSIVE PGN TREE RENDERER (WITH PROGRESSIVE REVEAL IN DRILL MODE)
+    // =========================================================================
+    function renderPgnTree() {
+      const container = $('#pgn-tree-container').empty();
+      if (!state.treeRoot) return;
+
+      const hideUnrevealed = (state.mode === 'drill' && !state.drillPeekAll);
+      let html = '';
+
+      if (state.treeRoot.comment) {
+        html += `<div class="pgn-comment mb-2">(${escapeHtml(state.treeRoot.comment)})</div>`;
+      }
+
+      if (state.treeRoot.children.length > 0) {
+        if (hideUnrevealed && !state.drillRevealedIds.has(state.treeRoot.children[0].id)) {
+          html += `<div class="text-slate-400 italic py-4 text-center">🎯 Training moves are hidden while drilling.<br><span class="text-[11px] text-slate-500">Play moves on the board to reveal them, or click <b>👁 Peek</b> above.</span></div>`;
+        } else {
+          html += renderSequenceHtml(state.treeRoot.children[0], false, true, hideUnrevealed);
+          if (hideUnrevealed) {
+            html += `<span class="inline-block ml-2 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-[11px] text-slate-500 font-mono">••• next moves hidden</span>`;
+          }
+        }
+      } else {
+        html += '<span class="text-slate-500 italic">No moves in this PGN.</span>';
+      }
+
+      container.html(html);
+      container.off('click', '.pgn-move-token').on('click', '.pgn-move-token', function() {
+        if (state.mode === 'drill' && !state.drillPeekAll) return;
+        const id = $(this).attr('data-node-id');
+        if (id && state.nodeMap[id]) {
+          goToNode(state.nodeMap[id], true);
+        }
+      });
+
+      if (state.currentNode) {
+        $(`.pgn-move-token[data-node-id="${state.currentNode.id}"]`).addClass('pgn-move-active');
+      }
+    }
+
+    function renderSequenceHtml(startNode, isVariation, forceMoveNum = false, hideUnrevealed = false) {
+      let html = '';
+      let cur = startNode;
+      let needNum = forceMoveNum;
+
+      while (cur) {
+        if (hideUnrevealed && !state.drillRevealedIds.has(cur.id)) {
+          break;
+        }
+
+        let numPrefix = '';
+        if (cur.color === 'w') {
+          numPrefix = `<span class="text-slate-400 font-mono mr-0.5">${cur.moveNumber}.</span>`;
+        } else if (needNum) {
+          numPrefix = `<span class="text-slate-400 font-mono mr-0.5">${cur.moveNumber}...</span>`;
+        }
+        needNum = false;
+
+        const moveWeight = isVariation ? 'font-semibold text-slate-200' : 'font-extrabold text-white';
+        html += `<span class="pgn-move-token ${moveWeight}" data-node-id="${cur.id}">${numPrefix}${escapeHtml(cur.san)}${escapeHtml(cur.nag || '')}</span>`;
+
+        if (cur.comment) {
+          html += `<span class="pgn-comment">(${escapeHtml(cur.comment)})</span>`;
+          needNum = true;
+        }
+
+        if (!hideUnrevealed && cur.parent && cur.parent.children.length > 1 && cur.parent.children[0].id === cur.id) {
+          const siblings = cur.parent.children.slice(1);
+          siblings.forEach(varStart => {
+            html += `<span class="pgn-variation-block">(<span class="ml-1">${renderSequenceHtml(varStart, true, true, false)}</span>)</span>`;
+          });
+          needNum = true;
+        }
+
+        if (hideUnrevealed) {
+          const revealedChild = cur.children.find(c => state.drillRevealedIds.has(c.id));
+          cur = revealedChild || null;
+        } else {
+          cur = cur.children[0] || null;
+        }
+      }
+      return html;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    }
+
+    // =========================================================================
+    // DRILL MODE LOGIC (WITH PROMOTION SUPPORT & COMPLETION BADGE)
+    // =========================================================================
+    function setWorkspaceMode(mode) {
+      state.mode = mode;
+      if (mode === 'drill') {
+        $('#btn-mode-drill').addClass('bg-indigo-600 text-white shadow').removeClass('text-slate-400');
+        $('#btn-mode-study').removeClass('bg-indigo-600 text-white shadow').addClass('text-slate-400');
+        $('#study-vcr-controls, #study-keyboard-hint').addClass('hidden');
+        $('#drill-controls-bar, #drill-board-footer').removeClass('hidden');
+        restartDrill();
+      } else {
+        $('#btn-mode-study').addClass('bg-indigo-600 text-white shadow').removeClass('text-slate-400');
+        $('#btn-mode-drill').removeClass('bg-indigo-600 text-white shadow').addClass('text-slate-400');
+        $('#drill-controls-bar, #drill-board-footer').addClass('hidden');
+        $('#study-vcr-controls, #study-keyboard-hint').removeClass('hidden');
+        renderPgnTree();
+        if (state.currentNode) goToNode(state.currentNode, false);
+      }
+    }
+
+    function setDrillColor(c) {
+      state.drillColor = c;
+      state.orientation = c === 'b' ? 'black' : 'white';
+      if (state.board) state.board.orientation(state.orientation);
+      updateCoordinates(state.orientation);
+      updateDrillColorButtons();
+      restartDrill();
+    }
+
+    function updateDrillColorButtons() {
+      if (state.drillColor === 'w') {
+        $('#drill-color-w').addClass('bg-amber-400 text-blue-950').removeClass('bg-slate-800 text-slate-300');
+        $('#drill-color-b').removeClass('bg-amber-400 text-blue-950').addClass('bg-slate-800 text-slate-300');
+      } else {
+        $('#drill-color-b').addClass('bg-amber-400 text-blue-950').removeClass('bg-slate-800 text-slate-300');
+        $('#drill-color-w').removeClass('bg-amber-400 text-blue-950').addClass('bg-slate-800 text-slate-300');
+      }
+    }
+
+    function toggleDrillPeek() {
+      state.drillPeekAll = !state.drillPeekAll;
+      $('#btn-drill-peek')
+        .toggleClass('bg-amber-400 text-blue-950 border-amber-400', state.drillPeekAll)
+        .toggleClass('bg-slate-800 text-slate-200 border-slate-700', !state.drillPeekAll)
+        .text(state.drillPeekAll ? '🙈 Hide' : '👁 Peek');
+      renderPgnTree();
+    }
+
+    function updateDrillStats() {
+      $('#drill-stats-pill').text(`Streak: ${state.drillStreak} • Mistakes: ${state.drillMistakes}`);
+    }
+
+    function restartDrill() {
+      if (!state.treeRoot) return;
+      state.selectedSquare = null;
+      state.pendingPromotion = null;
+      state.isDrillBusy = false;
+      state.drillRevealedIds = new Set([state.treeRoot.id]);
+      state.drillStreak = 0;
+      state.drillMistakes = 0;
+      updateDrillStats();
+
+      renderPgnTree();
+      goToNode(state.treeRoot, false);
+      $('#drill-feedback').attr('class', 'text-xs font-semibold text-indigo-300 bg-slate-900 border border-slate-800 rounded-xl px-3 py-2')
+        .text(`Your turn! Play as ${state.drillColor === 'w' ? 'White' : 'Black'}.`);
+
+      const turn = new Chess(state.currentNode.fen).turn();
+      if (turn !== state.drillColor) {
+        triggerRepertoireReply();
+      }
+    }
+
+    function handleDrillSquareTap(sq) {
+      const chess = new Chess(state.currentNode.fen);
+      if (chess.turn() !== state.drillColor) return;
+      const piece = chess.get(sq);
+
+      if (!state.selectedSquare) {
+        if (piece && piece.color === state.drillColor) {
+          state.selectedSquare = sq;
+          highlightLastMoveSquares(state.currentNode);
+          $(`#opening-board .square-${sq}`).addClass('highlight-selected');
+          chess.moves({ square: sq, verbose: true }).forEach(m => {
+            $(`#opening-board .square-${m.to}`).addClass('highlight-hint');
+          });
+        }
+        return;
+      }
+
+      if (state.selectedSquare === sq) {
+        state.selectedSquare = null;
+        highlightLastMoveSquares(state.currentNode);
+        return;
+      }
+
+      const src = state.selectedSquare;
+      state.selectedSquare = null;
+      const res = handleDrillPlayerMove(src, sq);
+      if (res === 'snapback') {
+        highlightLastMoveSquares(state.currentNode);
+        if (piece && piece.color === state.drillColor) {
+          state.selectedSquare = sq;
+          $(`#opening-board .square-${sq}`).addClass('highlight-selected');
+          chess.moves({ square: sq, verbose: true }).forEach(m => {
+            $(`#opening-board .square-${m.to}`).addClass('highlight-hint');
+          });
+        }
+      }
+    }
+
+    function isPromotionMove(chess, from, to) {
+      const piece = chess.get(from);
+      if (!piece || piece.type !== 'p') return false;
+      const targetRank = to[1];
+      if ((piece.color === 'w' && targetRank === '8') || (piece.color === 'b' && targetRank === '1')) {
+        return chess.moves({ square: from, verbose: true }).some(m => m.to === to && m.flags.includes('p'));
+      }
+      return false;
+    }
+
+    function selectPromotionPiece(pieceChar) {
+      $('#promo-modal').addClass('hidden');
+      const p = state.pendingPromotion;
+      state.pendingPromotion = null;
+      if (p) executeDrillMove(p.from, p.to, pieceChar);
+    }
+
+    function cancelPromotion() {
+      $('#promo-modal').addClass('hidden');
+      state.pendingPromotion = null;
+      if (state.board && state.currentNode) state.board.position(state.currentNode.fen, false);
+    }
+
+    function handleDrillPlayerMove(from, to) {
+      const chess = new Chess(state.currentNode.fen);
+      if (isPromotionMove(chess, from, to)) {
+        state.pendingPromotion = { from, to };
+        $('#promo-modal').removeClass('hidden');
+        return 'snapback';
+      }
+      return executeDrillMove(from, to, 'q');
+    }
+
+    function executeDrillMove(from, to, promo = 'q') {
+      const chess = new Chess(state.currentNode.fen);
+      const move = chess.move({ from, to, promotion: promo });
+      if (!move) return 'snapback';
+
+      const children = state.currentNode.children || [];
+      if (children.length === 0) {
+        $('#drill-feedback').attr('class', 'text-xs font-semibold text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-3 py-2')
+          .text('🏆 Line already completed! Click Restart or choose another line.');
+        return 'snapback';
+      }
+
+      const matchedIdx = children.findIndex(c => c.san === move.san);
+      if (matchedIdx === -1) {
+        state.drillStreak = 0;
+        state.drillMistakes++;
+        updateDrillStats();
+        playMoveSound(move.san, 'error');
+        $('#drill-feedback').attr('class', 'text-xs font-semibold text-rose-300 bg-rose-950/40 border border-rose-500/30 rounded-xl px-3 py-2')
+          .text(`✕ "${move.san}" is not in this training line. Try again or click Hint!`);
+        return 'snapback';
+      }
+
+      const matchedNode = children[matchedIdx];
+      state.drillRevealedIds.add(matchedNode.id);
+      state.drillStreak++;
+      updateDrillStats();
+
+      renderPgnTree();
+      goToNode(matchedNode, true);
+
+      const note = matchedNode.comment ? ` — ${matchedNode.comment}` : '';
+      const prefix = matchedIdx === 0 ? '✓ Mainline move!' : '✓ Known variation!';
+      $('#drill-feedback').attr('class', 'text-xs font-semibold text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-3 py-2')
+        .text(`${prefix} ${matchedNode.san}${note}`);
+
+      if (matchedNode.children.length === 0) {
+        completeCurrentDrill(matchedNode.san);
+      } else {
+        triggerRepertoireReply();
+      }
+      return null;
+    }
+
+    function completeCurrentDrill(lastSan) {
+      playMoveSound(lastSan, 'win');
+      if (state.activeStudy) {
+        markLineProgress(state.activeStudy.id, 'drilled');
+        $('#active-line-status-pill').removeClass('hidden');
+        renderStudyDropdowns();
+      }
+      $('#drill-feedback').attr('class', 'text-xs font-semibold text-emerald-300 bg-emerald-950/40 border border-emerald-500/30 rounded-xl px-3 py-2')
+        .text(`🏆 Line complete! Well played (${lastSan}).`);
+    }
+
+    function triggerRepertoireReply() {
+      if (!state.currentNode || state.currentNode.children.length === 0) return;
+      state.isDrillBusy = true;
+      setTimeout(() => {
+        state.isDrillBusy = false;
+        if (state.mode !== 'drill' || !state.currentNode || state.currentNode.children.length === 0) return;
+        const replyNode = state.currentNode.children[0];
+        state.drillRevealedIds.add(replyNode.id);
+        renderPgnTree();
+        goToNode(replyNode, true);
+        if (replyNode.children.length === 0) {
+          completeCurrentDrill(replyNode.san);
+        }
+      }, 420);
+    }
+
+    function showDrillHint() {
+      if (!state.currentNode || state.currentNode.children.length === 0) return;
+      const target = state.currentNode.children[0];
+      highlightLastMoveSquares(state.currentNode);
+      $(`#opening-board .square-${target.from}`).addClass('highlight-hint');
+      $(`#opening-board .square-${target.to}`).addClass('highlight-hint');
+      $('#drill-feedback').attr('class', 'text-xs font-semibold text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2')
+        .text(`💡 Hint: Try ${target.san} (${target.from} → ${target.to})`);
+    }
+
+    $(document).ready(() => {
+      lucide.createIcons();
+      $('#btn-sound-toggle').text(soundMuted ? '🔇' : '🔊');
+
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        if (window.parent && window.parent !== window) {
+          window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+        }
+      } else {
+        initAuthenticatedTrainingPortal();
+      }
+
+      $(window).on('resize', () => {
+        if (state.board) state.board.resize();
+      });
+
+      $(document).on('keydown', (e) => {
+        if ($('#study-screen').hasClass('hidden') || state.mode !== 'study') return;
+        if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        if (e.key === 'ArrowLeft') { e.preventDefault(); stepBackward(); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); stepForward(); }
+        else if (e.key === 'Home') { e.preventDefault(); goToStart(); }
+        else if (e.key === 'End') { e.preventDefault(); goToEnd(); }
+      });
+    });
+  </script>
+</body>
+</html>

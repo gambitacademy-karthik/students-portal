@@ -1,0 +1,1943 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811; color: #f8fafc;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Play vs Computer - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, sans-serif;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .square-55d63, .piece-417db {
+      cursor: pointer !important;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.65) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
+    .highlight-best { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-blunder { background-color: rgba(239, 68, 68, 0.6) !important; box-shadow: inset 0 0 0 3px #ef4444 !important; }
+
+    .board-coord-container {
+      position: relative;
+      padding: 18px 18px 26px 26px;
+      background-color: #0f172a;
+      border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+      width: 100%;
+      max-width: 560px;
+    }
+    .board-box { width: 100% !important; aspect-ratio: 1 / 1; }
+    .board-box .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute;
+      bottom: 6px; left: 26px; right: 18px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-transform: uppercase;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute;
+      top: 18px; bottom: 26px; left: 8px; width: 14px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-align: center;
+    }
+
+    /* Vertical Eval Gauge */
+    .eval-gauge-track {
+      width: 24px;
+      background: #1e293b;
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      box-shadow: inset 0 2px 4px rgba(0,0,0,0.5);
+    }
+    .eval-gauge-white {
+      background: #f8fafc;
+      width: 100%;
+      transition: height 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .eval-gauge-black {
+      background: #0f172a;
+      width: 100%;
+      flex: 1;
+    }
+
+    #board-popup-overlay.hidden, #promotion-modal.hidden, #active-match-alert-modal.hidden { display: none !important; }
+    @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+    .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #070a14; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH REQUIRED / LOGIN GATE MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to challenge our computer engine bots.</p>
+      <button onclick="window.top.location.href='https://www.gambitchessacademy.com/students-portal'" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- ACTIVE MATCH OVERLAY ALERT MODAL -->
+  <div id="active-match-alert-modal" class="fixed inset-0 bg-slate-950/90 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-amber-500/50 rounded-3xl p-6 sm:p-8 max-w-md w-full text-center shadow-2xl animate-pop-in relative">
+      <div class="w-16 h-16 bg-amber-500/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-500/40 animate-pulse">
+        ⚡
+      </div>
+      <h3 class="text-lg font-extrabold text-white mb-1">Active Match in Progress!</h3>
+      <p id="active-modal-match-desc" class="text-xs text-amber-300 mb-6">You have an ongoing match vs Bot. Would you like to resume where you left off or resign and start a new match?</p>
+      <div class="flex flex-col sm:flex-row gap-3">
+        <button onclick="rejoinActiveBotMatch()" class="flex-1 bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3 px-4 rounded-xl text-xs shadow-lg transition active:scale-95 flex items-center justify-center gap-1.5">
+          <span>Rejoin Match</span> ➔
+        </button>
+        <button onclick="resignAndStartNew()" class="flex-1 bg-slate-800 hover:bg-rose-900/60 text-slate-300 hover:text-rose-200 border border-slate-700 font-bold py-3 px-4 rounded-xl text-xs transition active:scale-95">
+          Resign &amp; Start New
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div onclick="navTo('hub')" class="flex items-center space-x-3 cursor-pointer">
+        <div class="bg-gradient-to-tr from-indigo-600 to-amber-400 text-white p-2.5 rounded-2xl font-bold shadow-md">♟️</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">Play vs Computer</h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-slate-200 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap gap-1">
+        <button onclick="navTo('hub')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🏠 Home</button>
+        <button onclick="navTo('puzzles')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎯 Puzzles</button>
+        <button onclick="navTo('blindfold')" class="px-3 py-1.5 rounded-xl font-bold text-amber-400 hover:text-amber-300 transition">🧠 Blindfold</button>
+        <button onclick="navTo('studies')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
+        <button class="px-3 py-1.5 rounded-xl font-bold bg-emerald-600 text-white shadow">🤖 Play vs Computer</button>
+        <button onclick="navTo('online')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🌐 Play Online</button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <span id="engine-status-badge" class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-mono font-bold">⚡ Stockfish 10 Ready</span>
+        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN VIEW -->
+  <main class="max-w-7xl mx-auto w-full px-4 py-5 flex-1">
+    
+    <!-- SCREEN 1: BOT SELECT & GAME HISTORY TABS -->
+    <div id="computer-select-screen" class="space-y-5">
+      
+      <!-- Top Banner for Active Match -->
+      <div id="rejoin-match-banner" class="hidden p-4 rounded-3xl bg-gradient-to-r from-amber-500/20 via-slate-900 to-emerald-950/40 border border-amber-400/40 flex items-center justify-between shadow-2xl">
+        <div class="flex items-center gap-3">
+          <span class="text-3xl animate-bounce">⚡</span>
+          <div>
+            <h4 class="text-sm font-extrabold text-white">Active Match in Progress!</h4>
+            <p id="rejoin-info-text" class="text-xs text-amber-300">You have an ongoing match vs Bot. Resume exactly where you left off!</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="rejoinActiveBotMatch()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-4 py-2 rounded-xl text-xs shadow-md transition active:scale-95 flex items-center gap-1.5">
+            <span>Rejoin Match</span> ➔
+          </button>
+          <button onclick="resignAndStartNew()" class="bg-slate-800 hover:bg-rose-900/50 text-slate-300 hover:text-rose-200 border border-slate-700 px-3 py-2 rounded-xl text-xs font-bold transition">
+            Resign
+          </button>
+        </div>
+      </div>
+
+      <!-- Tab Header Buttons -->
+      <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+        <div class="flex gap-2">
+          <button id="tab-btn-bots" onclick="switchComputerTab('bots')" class="px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white shadow-md transition">
+            🤖 Computer Bots (100 - 2000)
+          </button>
+          <button id="tab-btn-history" onclick="switchComputerTab('history')" class="px-4 py-2 rounded-xl text-xs font-extrabold text-slate-400 hover:text-white bg-slate-900 border border-slate-800 transition">
+            📜 Game History &amp; Analysis
+          </button>
+        </div>
+        <span class="text-[10px] text-amber-400 font-mono font-bold bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-full">Untimed Match</span>
+      </div>
+
+      <!-- TAB A: BOT ROSTER GRID -->
+      <div id="comp-tab-bots" class="space-y-4">
+        <div class="text-center max-w-xl mx-auto my-2">
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white mb-1">Challenge Computer Bots</h2>
+          <p class="text-xs text-slate-400">15 Scaled bots with tournament chess rules. Play untimed at your own calculation pace!</p>
+        </div>
+        <div id="bot-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4"></div>
+      </div>
+
+      <!-- TAB B: BOT MATCH HISTORY -->
+      <div id="comp-tab-history" class="hidden bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-2xl space-y-3">
+        <div class="flex items-center justify-between">
+          <h3 class="text-sm font-extrabold text-white flex items-center gap-2">
+            <span>📜</span> Bot Matches History
+          </h3>
+          <button onclick="fetchBotMatchHistory()" class="text-xs text-indigo-400 hover:text-indigo-300 font-bold transition">
+            🔄 Refresh
+          </button>
+        </div>
+        <div class="overflow-x-auto max-h-[480px]">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 bg-slate-950/80 sticky top-0 font-bold border-b border-slate-800">
+              <tr>
+                <th class="py-2.5 px-3">Date</th>
+                <th class="py-2.5 px-3">Bot Opponent</th>
+                <th class="py-2.5 px-3">Result</th>
+                <th class="py-2.5 px-3">Total Moves</th>
+                <th class="py-2.5 px-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody id="history-table-body" class="divide-y divide-slate-800/60 font-mono">
+              <tr><td colspan="5" class="py-8 text-center text-slate-500">Loading game history...</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- SCREEN 2: MATCH ARENA SCREEN (UNTIMED) -->
+    <div id="computer-match-screen" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div class="lg:col-span-8 flex flex-col items-center w-full">
+        <!-- Opponent Header Bar -->
+        <div class="w-full max-w-[560px] flex justify-between items-center mb-2.5 bg-slate-900 border border-slate-800 px-4 py-2.5 rounded-2xl shadow">
+          <div class="flex items-center gap-3">
+            <span id="bot-avatar" class="text-3xl">🤖</span>
+            <div>
+              <div class="flex items-center gap-2">
+                <h4 id="active-bot-name" class="text-sm font-bold text-white tracking-wide">Andy ( 100 )</h4>
+                <span id="comp-eval-score" class="text-[10px] font-mono font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 px-2 py-0.5 rounded-md">+0.0</span>
+              </div>
+              <div class="flex items-center gap-2 mt-0.5">
+                <span id="active-bot-color-badge" class="text-[10px] text-slate-400 font-mono">Playing Black</span>
+              </div>
+            </div>
+          </div>
+          <div class="flex items-center gap-2">
+            <span id="comp-thinking-badge" class="hidden text-[11px] font-bold text-amber-400 animate-pulse bg-amber-500/10 border border-amber-500/30 px-2.5 py-1 rounded-xl">
+              Thinking...
+            </span>
+            <button onclick="exitBotMatch()" class="bg-slate-800 hover:bg-slate-700 text-slate-300 px-3 py-1.5 rounded-xl text-xs font-semibold transition">❮ Bot Roster</button>
+          </div>
+        </div>
+
+        <!-- Board Container with Outside Coordinates -->
+        <div class="board-coord-container">
+          <div id="comp-rank-labels" class="board-rank-labels">
+            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div id="comp-board" class="board-box rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+          <div id="comp-file-labels" class="board-file-labels">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+
+          <!-- UNIVERSAL POPUP OVERLAY ON BOARD -->
+          <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[3px] z-40 hidden items-center justify-center p-4 rounded-3xl" style="display: none;">
+            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 shadow-2xl text-center max-w-[300px] w-full animate-pop-in relative">
+              <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg">✓</div>
+              <h3 id="popup-title" class="text-base font-extrabold text-white tracking-wide mb-1">Match Ended</h3>
+              <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4">Game result message</p>
+              <div class="flex gap-2">
+                <button onclick="exitBotMatch()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-bold py-2.5 rounded-xl text-xs transition">Bot Roster</button>
+                <button id="btn-review-bot-game" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition">Analyze ➔</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Student Info Bar Below Board -->
+        <div class="w-full max-w-[560px] flex items-center justify-between mt-2.5 px-3">
+          <div class="flex items-center gap-2">
+            <span class="text-indigo-400 font-bold text-sm">●</span>
+            <span id="comp-player-name" class="text-xs font-bold text-slate-200 tracking-wide">Student</span>
+          </div>
+          <span id="comp-player-color-badge" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">Playing White</span>
+        </div>
+
+        <!-- Untimed In-game Actions -->
+        <div class="w-full max-w-[560px] grid grid-cols-3 gap-2.5 mt-3">
+          <button onclick="exitBotMatch()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-bold py-2.5 rounded-xl text-xs transition">⛔ Exit Game</button>
+          <button onclick="offerComputerDraw()" class="bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 font-bold py-2.5 rounded-xl text-xs transition">🤝 Draw</button>
+          <button onclick="resignComputerMatch()" class="bg-rose-600 hover:bg-rose-500 text-white font-bold py-2.5 rounded-xl text-xs shadow transition">Resign</button>
+        </div>
+      </div>
+
+      <!-- Moves Log (Right Column) -->
+      <div class="lg:col-span-4 bg-slate-900 border border-slate-800 rounded-3xl p-5 shadow-xl flex flex-col h-[560px]">
+        <div class="flex items-center justify-between pb-3 mb-2 border-b border-slate-800">
+          <h3 class="text-base font-extrabold text-white">Moves Log</h3>
+          <span id="comp-turn-status" class="text-[11px] font-mono text-indigo-400 font-bold">White to Move</span>
+        </div>
+        <div id="comp-moves-scroll" class="flex-1 overflow-y-auto pr-1">
+          <table class="w-full text-xs text-left">
+            <thead class="text-slate-400 bg-slate-950/80 sticky top-0 font-bold border-b border-slate-800">
+              <tr>
+                <th class="py-2 px-3 w-10 text-slate-500">#</th>
+                <th class="py-2 px-3 text-slate-300">White</th>
+                <th class="py-2 px-3 text-slate-300">Black</th>
+              </tr>
+            </thead>
+            <tbody id="comp-moves-body" class="divide-y divide-slate-800/60 font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCREEN 3: UPGRADED LICHESS-STYLE GAME ANALYSIS SCREEN -->
+    <div id="review-screen" class="hidden space-y-4">
+      
+      <!-- Top Bar: Navigation & Analysis Progress Indicator -->
+      <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 border border-slate-800 px-5 py-3 rounded-2xl shadow">
+        <div class="flex items-center gap-3">
+          <button onclick="exitReviewToLobby()" class="bg-amber-400 hover:bg-amber-300 text-blue-950 font-black px-3.5 py-1.5 rounded-xl text-xs flex items-center gap-1.5 transition active:scale-95">
+            ❮ Back to Bot Roster
+          </button>
+          <div>
+            <h3 id="review-match-title" class="text-sm font-extrabold text-white leading-tight">Bot Match Review</h3>
+            <p id="review-match-meta" class="text-[11px] text-slate-400">Deep Engine Analysis</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-3">
+          <!-- Request Analysis Button -->
+          <button id="btn-request-analysis" onclick="runQuickAnalysis()" class="bg-emerald-600 hover:bg-emerald-500 text-white font-black px-4 py-2 rounded-xl text-xs shadow-lg transition active:scale-95 flex items-center gap-1.5">
+            <span>⚡ Request Computer Analysis</span>
+          </button>
+          <!-- Active Progress Box -->
+          <div id="analysis-progress-box" class="hidden flex items-center gap-2 text-xs font-mono bg-slate-950 px-3 py-1.5 rounded-xl border border-slate-800">
+            <span class="w-3.5 h-3.5 border-2 border-emerald-400 border-t-transparent rounded-full animate-spin"></span>
+            <span id="analysis-progress-text" class="text-emerald-400 font-bold">Analyzing 0%...</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Analysis Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        
+        <!-- Left: Vertical Gauge + Chessboard + Interactive Advantage Graph -->
+        <div class="lg:col-span-7 flex flex-col items-center w-full space-y-3">
+          
+          <div class="flex items-stretch gap-3 w-full max-w-[560px]">
+            <!-- Lichess Vertical Eval Gauge -->
+            <div class="eval-gauge-track flex flex-col justify-between items-center py-2" title="Engine Evaluation Bar">
+              <span id="gauge-eval-top" class="text-[9px] font-mono font-black text-slate-300 z-10 select-none"></span>
+              <div id="eval-gauge-white-bar" class="eval-gauge-white" style="height: 50%;"></div>
+              <div class="eval-gauge-black"></div>
+              <span id="gauge-eval-bottom" class="text-[9px] font-mono font-black text-slate-300 z-10 select-none">+0.0</span>
+            </div>
+
+            <!-- Board with Coordinates -->
+            <div class="board-coord-container flex-1">
+              <div id="review-rank-labels" class="board-rank-labels">
+                <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+              </div>
+              <div id="review-board" class="board-box rounded-xl overflow-hidden border border-slate-700/60 shadow-inner"></div>
+              <div id="review-file-labels" class="board-file-labels">
+                <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Move Navigation Buttons -->
+          <div class="w-full max-w-[560px] grid grid-cols-5 gap-2">
+            <button onclick="jumpReviewMove(0)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">|❮</button>
+            <button onclick="stepReviewMove(-1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❮</button>
+            <button onclick="stepReviewMove(1)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❯</button>
+            <button onclick="jumpReviewMove(reviewState.movesList.length)" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 py-2.5 rounded-xl text-xs font-bold transition">❯|</button>
+            <button onclick="flipReviewBoard()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-amber-400 py-2.5 rounded-xl text-xs font-bold transition">🔄 Flip</button>
+          </div>
+
+          <!-- Lichess Advantage Graph (Interactive SVG Chart) -->
+          <div class="w-full max-w-[560px] bg-slate-900 border border-slate-800 rounded-2xl p-3 shadow-lg">
+            <div class="flex items-center justify-between mb-1.5 px-1">
+              <span class="text-[10px] font-bold tracking-wider uppercase text-slate-400">Evaluation Curve</span>
+              <span id="graph-cursor-eval" class="text-[11px] font-mono font-extrabold text-emerald-400">+0.0</span>
+            </div>
+            <div class="relative w-full h-24 bg-slate-950 rounded-xl overflow-hidden border border-slate-800 cursor-pointer" id="eval-graph-container" onclick="handleGraphClick(event)">
+              <svg id="eval-graph-svg" class="w-full h-full" preserveAspectRatio="none"></svg>
+              <!-- Zero line -->
+              <div class="absolute left-0 right-0 top-1/2 border-b border-dashed border-slate-700/60 pointer-events-none"></div>
+              <!-- Vertical cursor line -->
+              <div id="eval-graph-cursor" class="absolute top-0 bottom-0 w-0.5 bg-amber-400 pointer-events-none transition-all" style="left: 0%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Accuracy Report Card + Annotated Moves Log -->
+        <div class="lg:col-span-5 flex flex-col space-y-4">
+          
+          <!-- Lichess Match Accuracy & Stats Card -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl">
+            <div class="grid grid-cols-2 gap-4 pb-3 border-b border-slate-800">
+              <!-- Player Stats -->
+              <div>
+                <div class="flex items-center justify-between">
+                  <span id="stats-player-name" class="text-xs font-extrabold text-white truncate max-w-[110px]">White</span>
+                  <span id="stats-player-acc" class="text-sm font-black font-mono text-emerald-400">--%</span>
+                </div>
+                <div class="mt-2 text-[10px] space-y-1 font-mono text-slate-400">
+                  <div class="flex justify-between"><span>Inaccuracies:</span><span id="stats-player-inacc" class="text-amber-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Mistakes:</span><span id="stats-player-mist" class="text-orange-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Blunders:</span><span id="stats-player-blund" class="text-rose-400 font-bold">0</span></div>
+                  <div class="flex justify-between border-t border-slate-800/80 pt-0.5"><span>ACPL:</span><span id="stats-player-acpl" class="text-slate-200 font-bold">--</span></div>
+                </div>
+              </div>
+
+              <!-- Bot Stats -->
+              <div class="border-l border-slate-800 pl-4">
+                <div class="flex items-center justify-between">
+                  <span id="stats-bot-name" class="text-xs font-extrabold text-white truncate max-w-[110px]">Black</span>
+                  <span id="stats-bot-acc" class="text-sm font-black font-mono text-emerald-400">--%</span>
+                </div>
+                <div class="mt-2 text-[10px] space-y-1 font-mono text-slate-400">
+                  <div class="flex justify-between"><span>Inaccuracies:</span><span id="stats-bot-inacc" class="text-amber-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Mistakes:</span><span id="stats-bot-mist" class="text-orange-400 font-bold">0</span></div>
+                  <div class="flex justify-between"><span>Blunders:</span><span id="stats-bot-blund" class="text-rose-400 font-bold">0</span></div>
+                  <div class="flex justify-between border-t border-slate-800/80 pt-0.5"><span>ACPL:</span><span id="stats-bot-acpl" class="text-slate-200 font-bold">--</span></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Current Move Detail Box (Alternative Advice) -->
+            <div id="review-move-advice-box" class="mt-3 p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+              <div class="flex items-center justify-between">
+                <span id="advice-grade-badge" class="font-bold text-[11px] text-emerald-400">Move Evaluation</span>
+                <span id="advice-eval-text" class="font-mono text-slate-400 font-bold">+0.0</span>
+              </div>
+              <p id="advice-suggestion-text" class="text-[11px] text-slate-300 mt-1">Click "Request Computer Analysis" to calculate accuracy and move qualities.</p>
+            </div>
+          </div>
+
+          <!-- Annotated Moves List -->
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col h-[380px]">
+            <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-400 mb-2 border-b border-slate-800 pb-2">Annotated Move List</h4>
+            <div class="flex-1 overflow-y-auto pr-1 space-y-1 font-mono text-xs" id="review-moves-container"></div>
+            
+            <div class="pt-3 border-t border-slate-800 flex gap-2">
+              <button onclick="copyReviewPGN()" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-200 py-2 rounded-xl text-xs font-bold transition">📋 Copy PGN</button>
+              <button onclick="exitReviewToLobby()" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white py-2 rounded-xl text-xs font-bold transition">Done Review</button>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- SIDE SELECT MODAL -->
+  <div id="side-select-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-white text-slate-900 w-full max-w-sm rounded-3xl p-6 shadow-2xl text-center relative border border-slate-200 animate-pop-in">
+      <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-100">
+        <h3 class="text-base font-bold text-slate-800">Pick Your Army</h3>
+        <button onclick="$('#side-select-modal').addClass('hidden')" class="text-slate-400 hover:text-slate-700 font-bold text-lg px-2">✕</button>
+      </div>
+      <div class="my-4">
+        <div id="side-modal-avatar" class="text-6xl animate-bounce">🐜</div>
+        <h4 id="side-modal-title" class="text-base font-extrabold text-slate-800 mt-2">Andy (100)</h4>
+        <p class="text-xs text-slate-500">Untimed practice match vs bot</p>
+      </div>
+      <div class="grid grid-cols-3 gap-2.5 pt-2">
+        <button onclick="confirmSideChoice('w')" class="bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-2 rounded-xl text-xs shadow-md transition active:scale-95">White ♔</button>
+        <button onclick="confirmSideChoice('b')" class="bg-slate-900 hover:bg-slate-800 text-white font-bold py-3 px-2 rounded-xl text-xs shadow-md transition active:scale-95">Black ♚</button>
+        <button onclick="confirmSideChoice('random')" class="bg-amber-500 hover:bg-amber-600 text-blue-950 font-bold py-3 px-2 rounded-xl text-xs shadow-md transition active:scale-95">Random 🎲</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- UNIVERSAL PAWN PROMOTION MODAL -->
+  <div id="promotion-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4" style="display: none;">
+    <div class="bg-slate-900 border border-slate-800 max-w-xs w-full rounded-2xl p-5 shadow-2xl text-center relative animate-pop-in">
+      <h3 class="text-base font-bold text-white mb-1">Pawn Promotion</h3>
+      <p class="text-xs text-slate-400 mb-4">Select piece to promote:</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button data-piece="q" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♕</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Queen (Q)</span>
+        </button>
+        <button data-piece="n" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♘</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Knight (N)</span>
+        </button>
+        <button data-piece="r" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♖</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Rook (R)</span>
+        </button>
+        <button data-piece="b" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♗</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Bishop (B)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
+
+    const PIECE_THEME = 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png';
+
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !stu.id) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = { id: parsed.id || parsed.student_id, f_name: parsed.f_name || parsed.name || 'Student', l_name: parsed.l_name || '' };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (stu && stu.id && stu.id !== 'STU-PLAYER' && stu.id !== 'STU-TEST' && stu.id !== 'STU-STUDENT') {
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(stu)); } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    let currentStudent = getAuthenticatedStudent();
+
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        currentStudent = { id: String(s.id), f_name: s.f_name, l_name: s.l_name };
+        try { localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent)); } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        $('#student-name-header, #comp-player-name').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+        fetchBotMatchHistory();
+        checkForRejoinableMatch();
+      }
+    });
+
+    if (!currentStudent || !currentStudent.id) {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+      });
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+      }
+    } else {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#student-name-header, #comp-player-name').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+      });
+    }
+
+    function logoutStudent() {
+      try {
+        localStorage.removeItem('gambit_current_student');
+        localStorage.removeItem('gambit_active_bot_match_id');
+      } catch(e) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'STUDENT_LOGGED_OUT' }, '*');
+      }
+      window.top.location.replace('https://www.gambitchessacademy.com/students-portal');
+    }
+
+    function navTo(page) {
+      let targetPath = (page === 'hub') ? '/students-portal' : ((page === 'blindfold') ? '/blind-fold-games' : `/students-portal-${page}`);
+      let targetUrl = `https://www.gambitchessacademy.com${targetPath}`;
+
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'NAVIGATE', url: targetPath, page: page }, '*');
+      }
+      window.top.location.href = targetUrl;
+    }
+
+    const botRoster = [
+      { name: "Andy", rating: 100, emoji: "🐜", desc: "Beginner Ant: Heavy random moves & blunders" },
+      { name: "Shelly", rating: 200, emoji: "🐛", desc: "Crawling Caterpillar: Basic moves, frequent mistakes" },
+      { name: "Irish", rating: 300, emoji: "🦋", desc: "Fluttering Butterfly: Weak piece protection" },
+      { name: "Bumble", rating: 400, emoji: "🐝", desc: "Busy Bee: Attacks center, occasional tactical slip" },
+      { name: "Pharrell", rating: 500, emoji: "🐭", desc: "Quick Mouse: Grabs free undefended pieces" },
+      { name: "Squawky", rating: 600, emoji: "🐥", desc: "Rubber Duck: Guards basic 1-move threats" },
+      { name: "Chippy", rating: 700, emoji: "🐿️", desc: "Active Squirrel: Develops minor pieces" },
+      { name: "Thomas", rating: 800, emoji: "🐢", desc: "Steady Turtle: Solid pawns & early castling" },
+      { name: "Gaston", rating: 900, emoji: "🦉", desc: "Wise Owl: Spots 1-ply tactics & simple forks" },
+      { name: "Aquila", rating: 1000, emoji: "🦌", desc: "Swift Deer: Accurate center control & activity" },
+      { name: "Valiant", rating: 1200, emoji: "🦅", desc: "Proud Eagle: Stockfish Skill 10 engine" },
+      { name: "Hoppy", rating: 1400, emoji: "🦘", desc: "Sharp Kangaroo: Tactical combinations & skewers" },
+      { name: "Oxlade", rating: 1600, emoji: "🐂", desc: "Strong Bull: Positional play & pawn structure" },
+      { name: "Tigre", rating: 1800, emoji: "🐅", desc: "Fierce Tiger: Stockfish Skill 17 master vision" },
+      { name: "Jumbo", rating: 2000, emoji: "🐘", desc: "Grandmaster Elephant: Stockfish Engine >2000 Elo" }
+    ];
+
+    const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+    class ChessEngineManager {
+      constructor() {
+        this.worker = null;
+        this.isStockfishReady = false;
+        this.onMoveCallback = null;
+        this.onEvalCallback = null;
+        this.initWorker();
+      }
+
+      initWorker() {
+        try {
+          const workerCode = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+          const blob = new Blob([workerCode], { type: 'application/javascript' });
+          const workerUrl = URL.createObjectURL(blob);
+          this.worker = new Worker(workerUrl);
+
+          this.worker.onmessage = (e) => {
+            const msg = typeof e.data === 'string' ? e.data : '';
+            if (msg === 'uciok' || msg === 'readyok') {
+              this.isStockfishReady = true;
+              $('#engine-status-badge').text('⚡ Stockfish 10 Active');
+            }
+            if (msg.includes('score cp') || msg.includes('score mate')) this.parseEval(msg);
+            if (msg.startsWith('bestmove')) {
+              const parts = msg.split(' ');
+              const bestMove = parts[1];
+              if (this.onMoveCallback && bestMove && bestMove !== '(none)') {
+                const cb = this.onMoveCallback;
+                this.onMoveCallback = null;
+                cb(bestMove);
+              }
+            }
+          };
+
+          this.worker.postMessage('uci');
+          this.worker.postMessage('isready');
+        } catch(err) {
+          this.isStockfishReady = false;
+          $('#engine-status-badge').text('🧠 Master Engine');
+        }
+      }
+
+      parseEval(msg) {
+        if (!this.onEvalCallback) return;
+        const cpMatch = msg.match(/score cp (-?\d+)/);
+        const mateMatch = msg.match(/score mate (-?\d+)/);
+        if (cpMatch) {
+          let cp = parseInt(cpMatch[1], 10);
+          if (computerState.playerColor === 'b') cp = -cp;
+          const formatted = (cp / 100 > 0 ? '+' : '') + (cp / 100).toFixed(1);
+          this.onEvalCallback(formatted);
+        } else if (mateMatch) {
+          let m = parseInt(mateMatch[1], 10);
+          this.onEvalCallback(`M${m}`);
+        }
+      }
+
+      getBotSettings(rating) {
+        let skillLevel = Math.max(0, Math.min(20, Math.floor(((rating - 100) / 1900) * 20)));
+        let moveTime = 250 + Math.floor((rating / 2000) * 800);
+        let maxDepth = Math.max(1, Math.min(18, Math.floor(rating / 120)));
+        return { skillLevel, moveTime, maxDepth };
+      }
+
+      getBestMove(fen, rating, color, callback, evalCallback) {
+        this.onMoveCallback = callback;
+        this.onEvalCallback = evalCallback;
+        const settings = this.getBotSettings(rating);
+
+        if (this.isStockfishReady && this.worker) {
+          this.worker.postMessage('stop');
+          this.worker.postMessage('ucinewgame');
+          this.worker.postMessage(`setoption name Skill Level value ${settings.skillLevel}`);
+          this.worker.postMessage(`position fen ${fen}`);
+          this.worker.postMessage(`go movetime ${settings.moveTime} depth ${settings.maxDepth}`);
+        }
+      }
+    }
+
+    const globalEngineManager = new ChessEngineManager();
+
+    const computerState = {
+      activeMatchId: null,
+      activeMatchData: null,
+      activeBot: null,
+      game: new Chess(),
+      board: null,
+      playerColor: 'w',
+      selectedSquare: null,
+      pendingPromotion: null,
+      isThinking: false,
+      lastInteractionTime: 0,
+      botTimeout: null
+    };
+
+    let pendingSideBotRating = null;
+
+    function showToast(msg, type = 'info') {
+      const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      $('#toast-container').append(toast);
+      setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
+    }
+
+    function switchComputerTab(tab) {
+      if (tab === 'bots') {
+        $('#tab-btn-bots').addClass('bg-emerald-600 text-white').removeClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#tab-btn-history').removeClass('bg-emerald-600 text-white').addClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#comp-tab-bots').removeClass('hidden');
+        $('#comp-tab-history').addClass('hidden');
+      } else {
+        $('#tab-btn-history').addClass('bg-emerald-600 text-white').removeClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#tab-btn-bots').removeClass('bg-emerald-600 text-white').addClass('text-slate-400 bg-slate-900 border border-slate-800');
+        $('#comp-tab-history').removeClass('hidden');
+        $('#comp-tab-bots').addClass('hidden');
+        fetchBotMatchHistory();
+      }
+    }
+
+    function renderBotGrid() {
+      const grid = $('#bot-grid').empty();
+      botRoster.forEach(bot => {
+        grid.append(`
+          <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl flex flex-col justify-between group hover:border-emerald-500 transition">
+            <div>
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-3xl">${bot.emoji}</span>
+                <span class="text-xs font-mono font-bold bg-slate-950 text-amber-400 border border-slate-800 px-2.5 py-1 rounded-lg">Elo ${bot.rating}</span>
+              </div>
+              <h3 class="text-sm font-extrabold text-white mb-0.5">${bot.name}</h3>
+              <p class="text-[11px] text-slate-400 leading-snug mb-4">${bot.desc}</p>
+            </div>
+            <button onclick="promptPickSide(${bot.rating})" class="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2 rounded-xl text-xs shadow-lg transition active:scale-95">Play Bot</button>
+          </div>
+        `);
+      });
+    }
+
+    window.promptPickSide = function(rating) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+      
+      // If there is an active in-progress match, alert with full overlay modal
+      if (computerState.activeMatchData) {
+        $('#active-match-alert-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+
+      pendingSideBotRating = rating;
+      const bot = botRoster.find(b => b.rating === rating);
+      if (bot) {
+        $('#side-modal-avatar').text(bot.emoji);
+        $('#side-modal-title').text(`${bot.name} (${bot.rating})`);
+      }
+      $('#side-select-modal').removeClass('hidden');
+    };
+
+    window.confirmSideChoice = function(chosenColor) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+      $('#side-select-modal').addClass('hidden');
+      let finalColor = chosenColor === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : chosenColor;
+      startComputerMatch(pendingSideBotRating, finalColor);
+    };
+
+    async function checkForRejoinableMatch() {
+      if (!supabaseClient || !currentStudent) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        let activeMatch = null;
+        const storedId = localStorage.getItem('gambit_active_bot_match_id');
+
+        if (storedId) {
+          const { data } = await supabaseClient
+            .from('online_games')
+            .select('*')
+            .eq('id', storedId)
+            .eq('status', 'in_progress')
+            .maybeSingle();
+
+          if (data) activeMatch = data;
+        }
+
+        if (!activeMatch) {
+          const { data } = await supabaseClient
+            .from('online_games')
+            .select('*')
+            .or(`white_id.eq.${sId},black_id.eq.${sId}`)
+            .like('id', 'bot_%')
+            .eq('status', 'in_progress')
+            .order('id', { ascending: false })
+            .limit(1)
+            .maybeSingle();
+
+          if (data) activeMatch = data;
+        }
+
+        if (activeMatch) {
+          computerState.activeMatchData = activeMatch;
+          try { localStorage.setItem('gambit_active_bot_match_id', activeMatch.id); } catch(e) {}
+
+          const isWhite = (String(activeMatch.white_id) === sId);
+          const oppName = isWhite ? activeMatch.black_name : activeMatch.white_name;
+          const cleanMoves = (activeMatch.pgn ? activeMatch.pgn.replace(/\[.*?\]/g, ' ').replace(/\d+\./g, ' ').trim().split(/\s+/).filter(Boolean) : []);
+          const movesText = cleanMoves.length > 0 ? ` (Move ${Math.ceil(cleanMoves.length / 2)})` : '';
+
+          const infoDesc = `Match against ${oppName}${movesText}. Resume exactly where you left off or start fresh!`;
+          $('#rejoin-info-text').text(infoDesc);
+          $('#active-modal-match-desc').text(infoDesc);
+          $('#rejoin-match-banner').removeClass('hidden');
+
+          // Display Blocking Overlay Modal
+          $('#active-match-alert-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          $('#rejoin-match-banner').addClass('hidden');
+          $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+        }
+      } catch(e) {}
+    }
+
+    async function resignAndStartNew() {
+      if (computerState.activeMatchData && supabaseClient) {
+        try {
+          await supabaseClient.from('online_games').update({
+            status: 'completed',
+            result: '0-1',
+            result_reason: 'Resigned from Lobby'
+          }).eq('id', computerState.activeMatchData.id);
+        } catch(e) {}
+      }
+      try { localStorage.removeItem('gambit_active_bot_match_id'); } catch(e) {}
+      computerState.activeMatchData = null;
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+      $('#rejoin-match-banner').addClass('hidden');
+      showToast("Previous match resigned. Choose a bot to begin!", "info");
+      fetchBotMatchHistory();
+    }
+
+    async function rejoinActiveBotMatch() {
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+      if (!computerState.activeMatchData || !currentStudent) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        const { data: d, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .eq('id', computerState.activeMatchData.id)
+          .single();
+
+        if (error || !d || d.status !== 'in_progress') {
+          showToast("Match has concluded or is no longer active.", "info");
+          $('#rejoin-match-banner').addClass('hidden');
+          try { localStorage.removeItem('gambit_active_bot_match_id'); } catch(e) {}
+          return;
+        }
+
+        const isWhite = (String(d.white_id) === sId);
+        const playerColor = isWhite ? 'w' : 'b';
+        const botNameFull = isWhite ? d.black_name : d.white_name;
+        const botName = (botNameFull || '').split(' ')[0];
+        const botObj = botRoster.find(b => b.name.toLowerCase() === botName.toLowerCase()) || botRoster[0];
+
+        try { localStorage.setItem('gambit_active_bot_match_id', d.id); } catch(e) {}
+        setupBotMatchArena(d.id, botObj, playerColor, d.fen, d.pgn, true);
+      } catch (err) {
+        showToast("Error restoring bot match.", "error");
+      }
+    }
+
+    function loadGameIntoChess(targetChess, fen, pgn) {
+      if (pgn && typeof pgn === 'string' && pgn.trim()) {
+        try {
+          targetChess.reset();
+          if (targetChess.load_pgn(pgn) && targetChess.history().length > 0) return true;
+        } catch(e) {}
+
+        try {
+          targetChess.reset();
+          const cleanMoves = pgn
+            .replace(/\[.*?\]/g, ' ')
+            .replace(/\d+\./g, ' ')
+            .replace(/\{.*?\}/g, ' ')
+            .trim()
+            .split(/\s+/)
+            .filter(m => m && m !== '*' && m !== '1-0' && m !== '0-1' && m !== '1/2-1/2');
+
+          for (const san of cleanMoves) {
+            targetChess.move(san);
+          }
+          if (targetChess.history().length > 0) return true;
+        } catch(e) {}
+      }
+
+      if (fen && typeof fen === 'string' && fen !== 'start' && fen.includes('/')) {
+        try {
+          targetChess.reset();
+          targetChess.load(fen);
+          return true;
+        } catch(e) {}
+      }
+      return false;
+    }
+
+    async function saveBotMatchStateToSupabase() {
+      if (!supabaseClient || !computerState.activeMatchId) return;
+      const updateData = {
+        fen: computerState.game.fen(),
+        pgn: computerState.game.pgn()
+      };
+      try {
+        await supabaseClient.from('online_games').update(updateData).eq('id', computerState.activeMatchId);
+      } catch(e) {}
+    }
+
+    async function startComputerMatch(rating, color) {
+      if (!currentStudent || !currentStudent.id) {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+        return;
+      }
+
+      const bot = botRoster.find(b => b.rating === rating) || botRoster[0];
+      const matchId = `bot_${currentStudent.id}_${bot.name}_${Date.now()}`;
+      const sId = String(currentStudent.id);
+      const sName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+      const botName = `${bot.name} (${bot.rating})`;
+
+      try {
+        await supabaseClient
+          .from('online_games')
+          .update({ status: 'aborted', result: '*', result_reason: 'Superseded by new match' })
+          .or(`white_id.eq.${sId},black_id.eq.${sId}`)
+          .like('id', 'bot_%')
+          .eq('status', 'in_progress');
+      } catch(e) {}
+
+      if (supabaseClient) {
+        await supabaseClient.from('online_games').insert([{
+          id: matchId,
+          white_id: color === 'w' ? sId : `BOT_${bot.name.toUpperCase()}`,
+          white_name: color === 'w' ? sName : botName,
+          black_id: color === 'b' ? sId : `BOT_${bot.name.toUpperCase()}`,
+          black_name: color === 'b' ? sName : botName,
+          time_control: 0,
+          increment: 0,
+          white_time_remaining: 0,
+          black_time_remaining: 0,
+          status: 'in_progress',
+          fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1',
+          pgn: ''
+        }]);
+      }
+
+      try { localStorage.setItem('gambit_active_bot_match_id', matchId); } catch(e) {}
+      setupBotMatchArena(matchId, bot, color, null, '', false);
+    }
+
+    function setupBotMatchArena(matchId, botObj, playerColor, initialFen, initialPgn, isRejoining = false) {
+      dismissGenericPopup();
+      clearHighlights();
+      $('#rejoin-match-banner').addClass('hidden');
+      $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
+
+      if (computerState.botTimeout) {
+        clearTimeout(computerState.botTimeout);
+        computerState.botTimeout = null;
+      }
+      if (globalEngineManager.worker) {
+        globalEngineManager.worker.postMessage('stop');
+      }
+      globalEngineManager.onMoveCallback = null;
+      globalEngineManager.onEvalCallback = null;
+
+      computerState.activeMatchId = matchId;
+      computerState.activeBot = botObj;
+      computerState.playerColor = playerColor;
+      computerState.selectedSquare = null;
+      computerState.isThinking = false;
+      computerState.game = new Chess();
+
+      loadGameIntoChess(computerState.game, initialFen, initialPgn);
+
+      $('#computer-select-screen').addClass('hidden');
+      $('#review-screen').addClass('hidden');
+      $('#computer-match-screen').removeClass('hidden');
+
+      $('#active-bot-name').text(`${computerState.activeBot.name} (${computerState.activeBot.rating})`);
+      $('#bot-avatar').text(computerState.activeBot.emoji);
+      $('#active-bot-color-badge').text(playerColor === 'w' ? 'Playing Black' : 'Playing White');
+      $('#comp-player-color-badge').text(playerColor === 'w' ? 'Playing White' : 'Playing Black');
+      $('#comp-eval-score').text('+0.0');
+
+      $('#comp-moves-body').empty();
+      rebuildMovesTableFromGame();
+      updateTurnStatusUI();
+      updateCoordinates(playerColor === 'w' ? 'white' : 'black');
+
+      if (!computerState.board) {
+        computerState.board = Chessboard('comp-board', {
+          position: computerState.game.fen(),
+          orientation: playerColor === 'w' ? 'white' : 'black',
+          draggable: true,
+          showNotation: false,
+          pieceTheme: PIECE_THEME,
+          onDragStart: (source, piece) => {
+            if (computerState.isThinking || computerState.game.game_over()) return false;
+            if (computerState.game.turn() !== computerState.playerColor) return false;
+            if (computerState.playerColor === 'w' && piece.search(/^b/) !== -1) return false;
+            if (computerState.playerColor === 'b' && piece.search(/^w/) !== -1) return false;
+          },
+          onDrop: (source, target) => {
+            computerState.lastInteractionTime = Date.now();
+            if (source === target || target === 'offboard') {
+              handleSquareClick(source);
+              return 'snapback';
+            }
+            const moves = computerState.game.moves({ square: source, verbose: true });
+            const targetMove = moves.find(m => m.to === target);
+            if (targetMove && (targetMove.flags.includes('p') || targetMove.flags.includes('cp'))) {
+              computerState.pendingPromotion = { source, target };
+              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+              return 'snapback';
+            }
+            clearHighlights();
+            const res = executePlayerMove(source, target, 'q');
+            return res ? undefined : 'snapback';
+          },
+          onSnapEnd: () => {
+            if (computerState.board) computerState.board.position(computerState.game.fen(), false);
+          }
+        });
+      } else {
+        computerState.board.orientation(playerColor === 'w' ? 'white' : 'black');
+        computerState.board.position(computerState.game.fen(), false);
+      }
+
+      [60, 150, 300].forEach(d => {
+        setTimeout(() => {
+          if (computerState.board) {
+            computerState.board.resize();
+            computerState.board.position(computerState.game.fen(), false);
+          }
+        }, d);
+      });
+
+      const botColor = playerColor === 'w' ? 'b' : 'w';
+      if (computerState.game.turn() === botColor && !computerState.game.game_over()) {
+        computerState.isThinking = true;
+        $('#comp-thinking-badge').removeClass('hidden');
+        $('#comp-turn-status').text(`${computerState.activeBot.name} is thinking...`);
+        computerState.botTimeout = setTimeout(makeBotMove, 600);
+      } else {
+        computerState.isThinking = false;
+        $('#comp-thinking-badge').addClass('hidden');
+        updateTurnStatusUI();
+      }
+    }
+
+    function updateTurnStatusUI() {
+      if (computerState.game.game_over()) return;
+      if (computerState.game.in_check()) {
+        $('#comp-turn-status').html(`<span class="text-rose-400 font-bold">⚠️ Check!</span>`);
+        return;
+      }
+      const isMyTurn = (computerState.game.turn() === computerState.playerColor);
+      $('#comp-turn-status').text(isMyTurn ? 'Your turn to move' : `${computerState.activeBot ? computerState.activeBot.name : 'Bot'} thinking...`);
+    }
+
+    function executePlayerMove(source, target, promotionPiece = 'q') {
+      if (computerState.isThinking || computerState.game.turn() !== computerState.playerColor) return null;
+      const move = computerState.game.move({ from: source, to: target, promotion: promotionPiece });
+      if (!move) return null;
+
+      if (computerState.board) computerState.board.position(computerState.game.fen(), false);
+      appendMoveToTable('comp-moves-body', move, computerState.game.history().length);
+
+      saveBotMatchStateToSupabase();
+
+      if (checkComputerGameOver()) return move;
+
+      if (computerState.botTimeout) {
+        clearTimeout(computerState.botTimeout);
+        computerState.botTimeout = null;
+      }
+
+      computerState.isThinking = true;
+      $('#comp-turn-status').text(`${computerState.activeBot.name} is thinking...`);
+      $('#comp-thinking-badge').removeClass('hidden');
+      computerState.botTimeout = setTimeout(makeBotMove, 400);
+      return move;
+    }
+
+    function makeBotMove() {
+      if (computerState.botTimeout) {
+        clearTimeout(computerState.botTimeout);
+        computerState.botTimeout = null;
+      }
+
+      const botColor = computerState.playerColor === 'w' ? 'b' : 'w';
+      if (computerState.game.game_over() || computerState.game.turn() !== botColor) {
+        computerState.isThinking = false;
+        $('#comp-thinking-badge').addClass('hidden');
+        updateTurnStatusUI();
+        return;
+      }
+
+      globalEngineManager.getBestMove(
+        computerState.game.fen(),
+        computerState.activeBot.rating,
+        computerState.playerColor,
+        (bestMoveData) => {
+          computerState.isThinking = false;
+          $('#comp-thinking-badge').addClass('hidden');
+
+          const currentBotColor = computerState.playerColor === 'w' ? 'b' : 'w';
+          if (!bestMoveData || computerState.game.game_over() || computerState.game.turn() !== currentBotColor) {
+            updateTurnStatusUI();
+            return;
+          }
+
+          let moveRes = null;
+          if (typeof bestMoveData === 'string' && bestMoveData.length >= 4 && !bestMoveData.includes('+') && !bestMoveData.includes('#')) {
+            const from = bestMoveData.substring(0, 2);
+            const to = bestMoveData.substring(2, 4);
+            const promo = bestMoveData.length > 4 ? bestMoveData.substring(4, 5) : 'q';
+            moveRes = computerState.game.move({ from, to, promotion: promo });
+          }
+          if (!moveRes) moveRes = computerState.game.move(bestMoveData);
+
+          if (moveRes) {
+            computerState.board.position(computerState.game.fen(), true);
+            appendMoveToTable('comp-moves-body', moveRes, computerState.game.history().length);
+
+            saveBotMatchStateToSupabase();
+
+            checkComputerGameOver();
+            if (!computerState.game.game_over()) updateTurnStatusUI();
+          }
+        },
+        (evalStr) => { $('#comp-eval-score').text(evalStr); }
+      );
+    }
+
+    function checkComputerGameOver() {
+      if (computerState.game.in_checkmate()) {
+        const winner = computerState.game.turn() === computerState.playerColor ? computerState.activeBot.name : 'You';
+        const isWin = winner === 'You';
+        const resultStr = isWin ? (computerState.playerColor === 'w' ? '1-0' : '0-1') : (computerState.playerColor === 'w' ? '0-1' : '1-0');
+        concludeBotMatch('completed', resultStr, 'Checkmate', isWin ? 'Checkmate! You Won!' : 'Checkmate! You Lost!');
+        return true;
+      } else if (computerState.game.in_draw() || computerState.game.in_stalemate() || computerState.game.in_threefold_repetition() || computerState.game.insufficient_material()) {
+        const reason = computerState.game.in_stalemate() ? 'Stalemate' : (computerState.game.in_threefold_repetition() ? 'Threefold Repetition' : 'Draw');
+        concludeBotMatch('completed', '1/2-1/2', reason, `Game drawn by ${reason}.`);
+        return true;
+      } else if (computerState.game.in_check()) {
+        $('#comp-turn-status').html(`<span class="text-rose-400 font-bold">⚠️ Check!</span>`);
+      }
+      return false;
+    }
+
+    async function concludeBotMatch(status, result, reason, message) {
+      try { localStorage.removeItem('gambit_active_bot_match_id'); } catch(e) {}
+
+      if (computerState.botTimeout) {
+        clearTimeout(computerState.botTimeout);
+        computerState.botTimeout = null;
+      }
+      if (globalEngineManager.worker) {
+        globalEngineManager.worker.postMessage('stop');
+      }
+
+      if (supabaseClient && computerState.activeMatchId) {
+        await supabaseClient.from('online_games').update({
+          status: status,
+          result: result,
+          result_reason: reason,
+          fen: computerState.game.fen(),
+          pgn: computerState.game.pgn()
+        }).eq('id', computerState.activeMatchId);
+      }
+
+      const isWin = (result === '1-0' && computerState.playerColor === 'w') || (result === '0-1' && computerState.playerColor === 'b');
+      showGenericPopup(
+        isWin ? '🏆' : (result === '1/2-1/2' ? '🤝' : '♟️'),
+        isWin ? 'Victory!' : (result === '1/2-1/2' ? 'Draw!' : 'Defeat'),
+        message,
+        isWin ? 'bg-emerald-500 text-slate-950' : (result === '1/2-1/2' ? 'bg-indigo-600 text-white' : 'bg-rose-500 text-white')
+      );
+
+      $('#btn-review-bot-game').off('click').on('click', () => {
+        dismissGenericPopup();
+        loadGameForReview(computerState.activeMatchId);
+      });
+    }
+
+    function exitBotMatch() {
+      dismissGenericPopup();
+      clearHighlights();
+      computerState.selectedSquare = null;
+      computerState.isThinking = false;
+
+      if (computerState.botTimeout) {
+        clearTimeout(computerState.botTimeout);
+        computerState.botTimeout = null;
+      }
+      if (globalEngineManager.worker) {
+        globalEngineManager.worker.postMessage('stop');
+      }
+      globalEngineManager.onMoveCallback = null;
+      globalEngineManager.onEvalCallback = null;
+
+      $('#computer-match-screen').addClass('hidden');
+      $('#review-screen').addClass('hidden');
+      $('#computer-select-screen').removeClass('hidden');
+
+      checkForRejoinableMatch();
+    }
+
+    function offerComputerDraw() {
+      if (computerState.game.game_over() || computerState.isThinking) return;
+      const history = computerState.game.history();
+      if (history.length < 10) {
+        showToast(`Bot declined draw: "It's too early for a draw!"`, 'info');
+        return;
+      }
+      concludeBotMatch('completed', '1/2-1/2', 'Draw by agreement', `${computerState.activeBot.name} agreed to a draw!`);
+    }
+
+    function resignComputerMatch() {
+      if (computerState.game.game_over()) return;
+      const resultStr = computerState.playerColor === 'w' ? '0-1' : '1-0';
+      concludeBotMatch('completed', resultStr, 'Resignation', `You resigned against ${computerState.activeBot.name}.`);
+    }
+
+    async function fetchBotMatchHistory() {
+      if (!supabaseClient || !currentStudent || !currentStudent.id) return;
+      const sId = String(currentStudent.id);
+
+      try {
+        const { data, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .or(`white_id.eq.${sId},black_id.eq.${sId}`)
+          .like('id', 'bot_%')
+          .neq('status', 'in_progress')
+          .order('id', { ascending: false })
+          .limit(35);
+
+        const tbody = $('#history-table-body').empty();
+
+        if (!error && data && data.length > 0) {
+          data.forEach(g => {
+            const dateStr = new Date().toLocaleDateString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+            const isMeWhite = (g.white_id === sId);
+            const oppName = isMeWhite ? g.black_name : g.white_name;
+            const myColorBadge = isMeWhite ? '♔ White' : '♚ Black';
+            const totalMoves = g.pgn ? g.pgn.split(/\d+\./).filter(Boolean).length : 0;
+
+            let resBadge = '<span class="text-slate-400 font-bold">1/2-1/2</span>';
+            if (g.result === '1-0') resBadge = isMeWhite ? '<span class="text-emerald-400 font-bold">Won (1-0)</span>' : '<span class="text-rose-400 font-bold">Lost (0-1)</span>';
+            else if (g.result === '0-1') resBadge = isMeWhite ? '<span class="text-rose-400 font-bold">Lost (0-1)</span>' : '<span class="text-emerald-400 font-bold">Won (1-0)</span>';
+
+            tbody.append(`
+              <tr class="hover:bg-slate-800/40">
+                <td class="py-2.5 px-3 text-slate-400">${dateStr}</td>
+                <td class="py-2.5 px-3 text-slate-200 font-bold">vs ${oppName} <span class="text-[10px] text-slate-500 font-mono">(${myColorBadge})</span></td>
+                <td class="py-2.5 px-3">${resBadge} <span class="text-[10px] text-slate-500">(${g.result_reason || 'End'})</span></td>
+                <td class="py-2.5 px-3 text-slate-400">${totalMoves} moves</td>
+                <td class="py-2.5 px-3 text-right">
+                  <button onclick="loadGameForReview('${g.id}')" class="bg-emerald-600 hover:bg-emerald-500 text-white font-bold px-3 py-1 rounded-lg text-[11px] transition">
+                    Review ➔
+                  </button>
+                </td>
+              </tr>
+            `);
+          });
+        } else {
+          tbody.html('<tr><td colspan="5" class="py-8 text-center text-slate-500">No completed bot matches found yet. Play a bot!</td></tr>');
+        }
+      } catch(e) {}
+    }
+
+    // =========================================================================
+    // LIGHTNING-FAST LICHESS ANALYSIS ENGINE
+    // =========================================================================
+    const reviewState = {
+      game: new Chess(),
+      board: null,
+      movesList: [],
+      positionsList: [],
+      currentMoveIdx: 0,
+      worker: null,
+      isEngineReady: false,
+      isAnalyzing: false,
+      whitePlayer: 'White',
+      blackPlayer: 'Black'
+    };
+
+    function initReviewStockfish() {
+      if (reviewState.worker) return;
+      try {
+        const workerCode = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+        const blob = new Blob([workerCode], { type: 'application/javascript' });
+        reviewState.worker = new Worker(URL.createObjectURL(blob));
+
+        reviewState.worker.onmessage = (e) => {
+          const msg = typeof e.data === 'string' ? e.data : '';
+          if (msg === 'uciok' || msg === 'readyok') {
+            reviewState.isEngineReady = true;
+          }
+          if (reviewState.currentAnalysisCallback) {
+            reviewState.currentAnalysisCallback(msg);
+          }
+        };
+
+        reviewState.worker.postMessage('uci');
+        reviewState.worker.postMessage('isready');
+      } catch(e) {}
+    }
+
+    async function loadGameForReview(gameId) {
+      if (!supabaseClient) return;
+      initReviewStockfish();
+
+      try {
+        const { data: g, error } = await supabaseClient
+          .from('online_games')
+          .select('*')
+          .eq('id', gameId)
+          .single();
+
+        if (error || !g) return showToast("Could not load match record", "error");
+
+        $('#computer-select-screen').addClass('hidden');
+        $('#computer-match-screen').addClass('hidden');
+        $('#review-screen').removeClass('hidden');
+
+        $('#review-match-title').text(`${g.white_name} vs ${g.black_name} (${g.result})`);
+        $('#review-match-meta').text(`${g.result_reason || 'Finished'} • Game Analysis`);
+
+        reviewState.whitePlayer = g.white_name || 'White';
+        reviewState.blackPlayer = g.black_name || 'Black';
+        $('#stats-player-name').text(g.white_name);
+        $('#stats-bot-name').text(g.black_name);
+
+        reviewState.game = new Chess();
+        loadGameIntoChess(reviewState.game, g.fen, g.pgn);
+        reviewState.movesList = reviewState.game.history({ verbose: true });
+        reviewState.currentMoveIdx = reviewState.movesList.length;
+
+        // Reset analysis state and display on-demand button
+        $('#btn-request-analysis').removeClass('hidden');
+        $('#analysis-progress-box').addClass('hidden');
+        resetStatsDisplay();
+
+        buildPositionsSequence();
+        renderReviewMovesList();
+
+        const sId = currentStudent ? String(currentStudent.id) : '';
+        const isMeWhite = (g.white_id === sId);
+
+        if (!reviewState.board) {
+          reviewState.board = Chessboard('review-board', {
+            position: reviewState.game.fen(),
+            orientation: isMeWhite ? 'white' : 'black',
+            draggable: false,
+            showNotation: false,
+            pieceTheme: PIECE_THEME
+          });
+        } else {
+          reviewState.board.orientation(isMeWhite ? 'white' : 'black');
+          reviewState.board.position(reviewState.game.fen(), false);
+        }
+
+        setTimeout(() => { if (reviewState.board) reviewState.board.resize(); }, 120);
+        updateInspectionUI(reviewState.currentMoveIdx);
+        drawAdvantageGraph();
+
+      } catch(e) {}
+    }
+
+    function resetStatsDisplay() {
+      $('#stats-player-acc').text('--%');
+      $('#stats-player-inacc').text('0');
+      $('#stats-player-mist').text('0');
+      $('#stats-player-blund').text('0');
+      $('#stats-player-acpl').text('--');
+
+      $('#stats-bot-acc').text('--%');
+      $('#stats-bot-inacc').text('0');
+      $('#stats-bot-mist').text('0');
+      $('#stats-bot-blund').text('0');
+      $('#stats-bot-acpl').text('--');
+
+      $('#advice-grade-badge').html('<span>Move Inspection</span>').attr('class', 'font-bold text-slate-400');
+      $('#advice-suggestion-text').text('Click "Request Computer Analysis" to calculate full game accuracy and blunders.');
+    }
+
+    function buildPositionsSequence() {
+      reviewState.positionsList = [];
+      const sim = new Chess();
+      reviewState.positionsList.push({
+        ply: 0,
+        fen: sim.fen(),
+        move: null,
+        evalCp: 20,
+        isMate: false,
+        bestMove: null,
+        grade: 'good',
+        delta: 0
+      });
+
+      for (let i = 0; i < reviewState.movesList.length; i++) {
+        const m = reviewState.movesList[i];
+        sim.move(m);
+        reviewState.positionsList.push({
+          ply: i + 1,
+          fen: sim.fen(),
+          move: m,
+          evalCp: 20,
+          isMate: false,
+          bestMove: null,
+          grade: 'good',
+          delta: 0
+        });
+      }
+    }
+
+    // ON-DEMAND QUICK ANALYSIS (< 20 SECONDS FOR 100+ PLIES)
+    async function runQuickAnalysis() {
+      if (reviewState.isAnalyzing || !reviewState.worker) return;
+      reviewState.isAnalyzing = true;
+
+      $('#btn-request-analysis').addClass('hidden');
+      $('#analysis-progress-box').removeClass('hidden');
+
+      const total = reviewState.positionsList.length;
+      const testChess = new Chess();
+
+      for (let i = 0; i < total; i++) {
+        const pos = reviewState.positionsList[i];
+        const pct = Math.round(((i + 1) / total) * 100);
+        $('#analysis-progress-text').text(`Analyzing ${i + 1}/${total} (${pct}%)...`);
+
+        // Check if position is a checkmate or terminal state (0ms instant resolution)
+        testChess.load(pos.fen);
+        if (testChess.in_checkmate()) {
+          pos.evalCp = testChess.turn() === 'w' ? -10000 : 10000;
+          pos.isMate = true;
+          pos.bestMove = 'Checkmate';
+        } else if (testChess.in_draw() || testChess.in_stalemate()) {
+          pos.evalCp = 0;
+          pos.isMate = false;
+          pos.bestMove = 'Draw';
+        } else {
+          // Fast Stockfish Evaluation (max 120ms with hard 250ms fallback timeout)
+          const evalRes = await evaluatePositionFast(pos.fen);
+          pos.evalCp = evalRes.evalCp;
+          pos.isMate = evalRes.isMate;
+          pos.bestMove = evalRes.bestMove;
+        }
+
+        // Calculate delta loss from previous position
+        if (i > 0) {
+          const prevPos = reviewState.positionsList[i - 1];
+          const isWhiteMove = (i % 2 === 1);
+          let delta = isWhiteMove ? (prevPos.evalCp - pos.evalCp) : (pos.evalCp - prevPos.evalCp);
+
+          pos.delta = Math.max(0, delta);
+
+          if (pos.delta <= 25) pos.grade = 'best';
+          else if (pos.delta <= 80) pos.grade = 'inaccuracy';
+          else if (pos.delta <= 180) pos.grade = 'mistake';
+          else pos.grade = 'blunder';
+        }
+      }
+
+      reviewState.isAnalyzing = false;
+      $('#analysis-progress-box').addClass('hidden');
+
+      calculateSummaryStats();
+      renderReviewMovesList();
+      drawAdvantageGraph();
+      updateInspectionUI(reviewState.currentMoveIdx);
+      showToast("Game Analysis Complete!", "success");
+    }
+
+    function evaluatePositionFast(fen) {
+      return new Promise((resolve) => {
+        let bestMove = null;
+        let evalCp = 0;
+        let isMate = false;
+        let resolved = false;
+
+        // Hard timeout safety: if engine ever takes > 250ms, resolve immediately to avoid hanging
+        const timeoutGuard = setTimeout(() => {
+          if (!resolved) {
+            resolved = true;
+            reviewState.currentAnalysisCallback = null;
+            resolve({ evalCp, isMate, bestMove });
+          }
+        }, 250);
+
+        reviewState.currentAnalysisCallback = (msg) => {
+          if (msg.includes('score cp')) {
+            const m = msg.match(/score cp (-?\d+)/);
+            if (m) evalCp = parseInt(m[1], 10);
+          } else if (msg.includes('score mate')) {
+            const m = msg.match(/score mate (-?\d+)/);
+            if (m) {
+              const mateIn = parseInt(m[1], 10);
+              evalCp = mateIn > 0 ? (10000 - mateIn * 100) : (-10000 - mateIn * 100);
+              isMate = true;
+            }
+          }
+          if (msg.startsWith('bestmove')) {
+            clearTimeout(timeoutGuard);
+            if (!resolved) {
+              resolved = true;
+              const parts = msg.split(' ');
+              bestMove = parts[1] && parts[1] !== '(none)' ? parts[1] : null;
+              reviewState.currentAnalysisCallback = null;
+              resolve({ evalCp, isMate, bestMove });
+            }
+          }
+        };
+
+        reviewState.worker.postMessage('stop');
+        reviewState.worker.postMessage(`position fen ${fen}`);
+        // 120ms max evaluation per ply guarantees sub-20s full match analysis
+        reviewState.worker.postMessage(`go movetime 120 depth 8`);
+      });
+    }
+
+    function calculateSummaryStats() {
+      let wLossSum = 0, wLossCount = 0;
+      let bLossSum = 0, bLossCount = 0;
+      let wInacc = 0, wMist = 0, wBlund = 0;
+      let bInacc = 0, bMist = 0, bBlund = 0;
+
+      for (let i = 1; i < reviewState.positionsList.length; i++) {
+        const pos = reviewState.positionsList[i];
+        const isWhite = (i % 2 === 1);
+
+        if (isWhite) {
+          wLossSum += pos.delta;
+          wLossCount++;
+          if (pos.grade === 'inaccuracy') wInacc++;
+          else if (pos.grade === 'mistake') wMist++;
+          else if (pos.grade === 'blunder') wBlund++;
+        } else {
+          bLossSum += pos.delta;
+          bLossCount++;
+          if (pos.grade === 'inaccuracy') bInacc++;
+          else if (pos.grade === 'mistake') bMist++;
+          else if (pos.grade === 'blunder') bBlund++;
+        }
+      }
+
+      const wAcpl = wLossCount ? Math.round(wLossSum / wLossCount) : 0;
+      const bAcpl = bLossCount ? Math.round(bLossSum / bLossCount) : 0;
+
+      const wAcc = Math.max(10, Math.min(100, Math.round(100 * Math.exp(-0.006 * wAcpl))));
+      const bAcc = Math.max(10, Math.min(100, Math.round(100 * Math.exp(-0.006 * bAcpl))));
+
+      $('#stats-player-acc').text(`${wAcc}%`);
+      $('#stats-player-inacc').text(wInacc);
+      $('#stats-player-mist').text(wMist);
+      $('#stats-player-blund').text(wBlund);
+      $('#stats-player-acpl').text(wAcpl);
+
+      $('#stats-bot-acc').text(`${bAcc}%`);
+      $('#stats-bot-inacc').text(bInacc);
+      $('#stats-bot-mist').text(bMist);
+      $('#stats-bot-blund').text(bBlund);
+      $('#stats-bot-acpl').text(bAcpl);
+    }
+
+    function drawAdvantageGraph() {
+      const svg = $('#eval-graph-svg').empty();
+      const count = reviewState.positionsList.length;
+      if (count < 2) return;
+
+      const width = $('#eval-graph-container').width() || 500;
+      const height = 96;
+      const midY = height / 2;
+
+      let points = [];
+      for (let i = 0; i < count; i++) {
+        const pos = reviewState.positionsList[i];
+        const x = (i / (count - 1)) * width;
+        const clamped = Math.max(-600, Math.min(600, pos.evalCp));
+        const y = midY - (clamped / 600) * (midY - 6);
+        points.push(`${x},${y}`);
+      }
+
+      const areaPath = `M 0,${midY} L ` + points.join(' L ') + ` L ${width},${midY} Z`;
+      const linePath = 'M ' + points.join(' L ');
+
+      const svgContent = `
+        <path d="${areaPath}" fill="rgba(16, 185, 129, 0.22)" />
+        <path d="${linePath}" fill="none" stroke="#10b981" stroke-width="2.5" stroke-linecap="round" />
+      `;
+      svg.html(svgContent);
+    }
+
+    function handleGraphClick(event) {
+      const container = $('#eval-graph-container');
+      const rect = container[0].getBoundingClientRect();
+      const clickX = event.clientX - rect.left;
+      const pct = Math.max(0, Math.min(1, clickX / rect.width));
+      const targetIdx = Math.round(pct * (reviewState.positionsList.length - 1));
+      jumpReviewMove(targetIdx);
+    }
+
+    function renderReviewMovesList() {
+      const container = $('#review-moves-container').empty();
+      let html = '<div class="grid grid-cols-12 gap-1 text-slate-300">';
+      
+      for (let i = 0; i < reviewState.movesList.length; i += 2) {
+        const moveNum = (i / 2) + 1;
+        const wIdx = i + 1;
+        const bIdx = i + 2;
+        const wMove = reviewState.movesList[i];
+        const bMove = reviewState.movesList[i + 1];
+
+        const wPos = reviewState.positionsList[wIdx] || {};
+        const bPos = reviewState.positionsList[bIdx] || {};
+
+        const wBadge = getGradeBadge(wPos.grade);
+        const bBadge = bMove ? getGradeBadge(bPos.grade) : '';
+
+        html += `<span class="col-span-2 text-slate-500 font-bold text-right">${moveNum}.</span>`;
+        
+        // White move
+        html += `
+          <span onclick="jumpReviewMove(${wIdx})" class="col-span-5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-emerald-600/30 hover:text-white transition flex items-center justify-between ${reviewState.currentMoveIdx === wIdx ? 'bg-emerald-600 font-bold text-white' : ''}">
+            <span>${wMove.san}</span>
+            ${wBadge}
+          </span>`;
+
+        // Black move
+        if (bMove) {
+          html += `
+            <span onclick="jumpReviewMove(${bIdx})" class="col-span-5 px-1.5 py-0.5 rounded cursor-pointer hover:bg-emerald-600/30 hover:text-white transition flex items-center justify-between ${reviewState.currentMoveIdx === bIdx ? 'bg-emerald-600 font-bold text-white' : ''}">
+              <span>${bMove.san}</span>
+              ${bBadge}
+            </span>`;
+        } else {
+          html += `<span class="col-span-5"></span>`;
+        }
+      }
+      html += '</div>';
+      container.html(html);
+    }
+
+    function getGradeBadge(grade) {
+      if (!grade) return '';
+      if (grade === 'blunder') return '<span class="text-[9px] font-black px-1 rounded bg-rose-600 text-white shadow">??</span>';
+      if (grade === 'mistake') return '<span class="text-[9px] font-black px-1 rounded bg-orange-500 text-white shadow">?</span>';
+      if (grade === 'inaccuracy') return '<span class="text-[9px] font-black px-1 rounded bg-amber-500 text-slate-950 font-bold">?!</span>';
+      if (grade === 'best') return '<span class="text-[9px] font-black text-emerald-400">✓</span>';
+      return '';
+    }
+
+    function jumpReviewMove(targetIdx) {
+      if (targetIdx < 0) targetIdx = 0;
+      if (targetIdx >= reviewState.positionsList.length) targetIdx = reviewState.positionsList.length - 1;
+
+      reviewState.currentMoveIdx = targetIdx;
+      const replay = new Chess();
+      for (let i = 0; i < targetIdx; i++) {
+        replay.move(reviewState.movesList[i]);
+      }
+      reviewState.game = replay;
+      reviewState.board.position(replay.fen(), false);
+
+      updateInspectionUI(targetIdx);
+
+      $('#review-board .square-55d63').removeClass('highlight-move highlight-blunder highlight-best');
+      if (targetIdx > 0) {
+        const m = reviewState.movesList[targetIdx - 1];
+        const pos = reviewState.positionsList[targetIdx];
+        const highlightClass = pos.grade === 'blunder' ? 'highlight-blunder' : 'highlight-move';
+        $(`#review-board .square-${m.from}, #review-board .square-${m.to}`).addClass(highlightClass);
+      }
+    }
+
+    function stepReviewMove(delta) {
+      jumpReviewMove(reviewState.currentMoveIdx + delta);
+    }
+
+    function flipReviewBoard() {
+      if (reviewState.board) reviewState.board.flip();
+    }
+
+    function updateInspectionUI(idx) {
+      const pos = reviewState.positionsList[idx] || reviewState.positionsList[0];
+      const count = reviewState.positionsList.length;
+
+      const pct = count > 1 ? (idx / (count - 1)) * 100 : 0;
+      $('#eval-graph-cursor').css('left', `${pct}%`);
+
+      let evalText = '+0.0';
+      if (pos.isMate) {
+        evalText = pos.evalCp > 0 ? `#+${Math.round((10000 - pos.evalCp)/100)}` : `#-` + Math.round(Math.abs(-10000 - pos.evalCp)/100);
+      } else {
+        const v = (pos.evalCp / 100).toFixed(1);
+        evalText = (pos.evalCp >= 0 ? '+' : '') + v;
+      }
+      $('#graph-cursor-eval, #advice-eval-text, #gauge-eval-bottom').text(evalText);
+
+      let whitePercent = 50;
+      if (pos.isMate) {
+        whitePercent = pos.evalCp > 0 ? 95 : 5;
+      } else {
+        whitePercent = Math.max(5, Math.min(95, 50 + (pos.evalCp / 600) * 45));
+      }
+      $('#eval-gauge-white-bar').css('height', `${whitePercent}%`);
+
+      if (idx === 0) {
+        $('#advice-grade-badge').html('<span>Starting Position</span>').attr('class', 'font-bold text-slate-400');
+        $('#advice-suggestion-text').text('Standard initial position.');
+      } else {
+        const gradeClasses = {
+          best: 'text-emerald-400',
+          good: 'text-slate-300',
+          inaccuracy: 'text-amber-400',
+          mistake: 'text-orange-400',
+          blunder: 'text-rose-400'
+        };
+        const gradeLabels = {
+          best: '✓ Best Move',
+          good: 'Good Move',
+          inaccuracy: '?! Inaccuracy',
+          mistake: '? Mistake',
+          blunder: '?? Blunder'
+        };
+
+        $('#advice-grade-badge')
+          .text(gradeLabels[pos.grade] || 'Move')
+          .attr('class', `font-bold text-[11px] ${gradeClasses[pos.grade] || 'text-slate-300'}`);
+
+        if (pos.grade === 'blunder' || pos.grade === 'mistake' || pos.grade === 'inaccuracy') {
+          const recMove = pos.bestMove || 'better continuation';
+          $('#advice-suggestion-text').html(`Lost <strong>${Math.round(pos.delta)}</strong> centipawns. Better alternative: <span class="text-emerald-400 font-bold">${recMove}</span>.`);
+        } else {
+          $('#advice-suggestion-text').text('Maintained strong positional evaluation.');
+        }
+      }
+
+      renderReviewMovesList();
+    }
+
+    function copyReviewPGN() {
+      navigator.clipboard.writeText(reviewState.game.pgn());
+      showToast("PGN copied to clipboard!", "success");
+    }
+
+    function exitReviewToLobby() {
+      $('#review-screen').addClass('hidden');
+      $('#computer-select-screen').removeClass('hidden');
+      switchComputerTab('history');
+    }
+
+    function rebuildMovesTableFromGame() {
+      $('#comp-moves-body').empty();
+      const history = computerState.game.history({ verbose: true });
+      history.forEach((m, idx) => {
+        appendMoveToTable('comp-moves-body', m, idx + 1);
+      });
+    }
+
+    function appendMoveToTable(tableId, move, totalHalfMoves) {
+      const moveNum = Math.ceil(totalHalfMoves / 2);
+      if (totalHalfMoves % 2 === 1) {
+        $(`#${tableId}`).append(`
+          <tr id="${tableId}-row-${moveNum}" class="hover:bg-slate-800/40">
+            <td class="py-1 px-3 text-slate-500 font-bold">${moveNum}</td>
+            <td class="py-1 px-3 text-indigo-300 font-bold">${move.san}</td>
+            <td class="py-1 px-3 text-slate-400" id="${tableId}-b-${moveNum}"></td>
+          </tr>
+        `);
+      } else {
+        $(`#${tableId}-b-${moveNum}`).text(move.san).addClass('text-amber-300 font-bold');
+      }
+      const scroll = document.getElementById('comp-moves-scroll');
+      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    }
+
+    function clearHighlights() {
+      $('#comp-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-move');
+    }
+
+    function highlightSquare(sq, cls) {
+      $(`#comp-board .square-${sq}`).addClass(cls);
+    }
+
+    function selectSquare(sq) {
+      clearHighlights();
+      computerState.selectedSquare = sq;
+      highlightSquare(sq, 'highlight-selected');
+      const moves = computerState.game.moves({ square: sq, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function handleSquareClick(sq) {
+      if (computerState.isThinking || computerState.game.game_over()) return;
+      if (computerState.game.turn() !== computerState.playerColor) return;
+      const piece = computerState.game.get(sq);
+
+      if (!computerState.selectedSquare) {
+        if (piece && piece.color === computerState.playerColor) selectSquare(sq);
+        return;
+      }
+      if (computerState.selectedSquare === sq) {
+        computerState.selectedSquare = null;
+        clearHighlights();
+        return;
+      }
+      if (piece && piece.color === computerState.playerColor) {
+        selectSquare(sq);
+        return;
+      }
+
+      const moves = computerState.game.moves({ square: computerState.selectedSquare, verbose: true });
+      const targetMove = moves.find(m => m.to === sq);
+
+      if (targetMove) {
+        const src = computerState.selectedSquare;
+        computerState.selectedSquare = null;
+        clearHighlights();
+
+        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
+          computerState.pendingPromotion = { source: src, target: sq };
+          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          executePlayerMove(src, sq, 'q');
+        }
+      } else {
+        computerState.selectedSquare = null;
+        clearHighlights();
+      }
+    }
+
+    function showGenericPopup(iconHTML, title, desc, iconBgClass) {
+      $('#popup-icon-container').html(iconHTML).attr('class', `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg ${iconBgClass}`);
+      $('#popup-title').text(title);
+      $('#popup-desc').text(desc);
+      $('#board-popup-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissGenericPopup() {
+      $('#board-popup-overlay').addClass('hidden').css('display', 'none');
+    }
+
+    function updateCoordinates(orientation) {
+      if (orientation === 'black') {
+        $('#comp-rank-labels, #review-rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
+        $('#comp-file-labels, #review-file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
+      } else {
+        $('#comp-rank-labels, #review-rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
+        $('#comp-file-labels, #review-file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
+      }
+    }
+
+    $(document).ready(() => {
+      lucide.createIcons();
+      renderBotGrid();
+
+      if (currentStudent && currentStudent.id) {
+        fetchBotMatchHistory();
+        checkForRejoinableMatch();
+      }
+
+      $('.promo-choice-btn').on('click', function() {
+        const piece = $(this).attr('data-piece') || 'q';
+        $('#promotion-modal').addClass('hidden').css('display', 'none');
+        if (computerState.pendingPromotion) {
+          const { source, target } = computerState.pendingPromotion;
+          computerState.pendingPromotion = null;
+          executePlayerMove(source, target, piece);
+        }
+      });
+
+      $('#comp-board').on('click', '.square-55d63, [data-square]', function(e) {
+        if (Date.now() - (computerState.lastInteractionTime || 0) < 140) return;
+        computerState.lastInteractionTime = Date.now();
+        const sq = $(this).attr('data-square') || $(this).closest('.square-55d63').attr('data-square');
+        if (sq) handleSquareClick(sq);
+      });
+
+      $(window).on('resize', () => {
+        if (computerState.board) computerState.board.resize();
+        if (reviewState.board) reviewState.board.resize();
+        drawAdvantageGraph();
+      });
+    });
+  </script>
+</body>
+</html>
