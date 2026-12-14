@@ -137,24 +137,17 @@
         </div>
       </div>
 
-      <!-- NAV TABS -->
-      <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-[11px] sm:text-xs flex-wrap gap-1 justify-center w-full sm:w-auto overflow-x-auto">
-        <button onclick="navTo('hub')" class="px-2.5 py-1 rounded-xl font-bold text-slate-400 hover:text-white transition">🏠 Home</button>
-        <button class="px-2.5 py-1 rounded-xl font-bold bg-indigo-600 text-white shadow">🎯 Puzzles</button>
-        <button onclick="navTo('blindfold')" class="px-2.5 py-1 rounded-xl font-bold text-amber-400 hover:text-amber-300 transition">🧠 Blindfold</button>
-        <button onclick="navTo('studies')" class="px-2.5 py-1 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
-        <button onclick="navTo('computer')" class="px-2.5 py-1 rounded-xl font-bold text-slate-400 hover:text-white transition">🤖 Computer</button>
-        <button onclick="navTo('online')" class="px-2.5 py-1 rounded-xl font-bold text-slate-400 hover:text-white transition">🌐 Online</button>
-      </div>
-
-      <!-- DESKTOP STATS -->
-      <div class="hidden sm:flex items-center gap-2">
-        <div class="flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 p-1 rounded-xl text-xs shadow-inner">
+      <!-- PORTAL RETURN AND STATS -->
+      <div class="flex items-center gap-2">
+        <button onclick="navTo('hub')" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Student Portal
+        </button>
+        <div class="hidden sm:flex items-center gap-1.5 bg-slate-950/80 border border-slate-800 p-1 rounded-xl text-xs shadow-inner">
           <div class="px-2 py-1 bg-slate-900 rounded-lg border border-slate-800">🏆 <span id="stat-rating" class="font-bold text-amber-400 font-mono">1200</span></div>
           <div class="px-2 py-1 bg-slate-900 rounded-lg border border-slate-800">🔥 <span id="stat-streak" class="font-bold text-white font-mono">0</span></div>
           <div class="px-2 py-1 bg-slate-900 rounded-lg border border-slate-800">✅ <span id="stat-solved" class="font-bold text-emerald-400 font-mono">0</span></div>
         </div>
-        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+        <button onclick="logoutStudent()" class="hidden sm:block bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
       </div>
     </div>
   </header>

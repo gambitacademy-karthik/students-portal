@@ -6,6 +6,8 @@ import onlinePage from '../../legacy-reference/Students Portal Online V1.4.html?
 import practicePage from '../../legacy-reference/Students Portal PracticeV1.3.html?raw'
 import puzzlesPage from '../../legacy-reference/Students Portal Puzzles V3.3.html?raw'
 import studiesPage from '../../legacy-reference/Students Portal Studies V2.8.html?raw'
+import streakPage from '../../legacy-reference/Students Portal Streak V1.3.html?raw'
+import trainingsPage from '../../legacy-reference/Students Training Portal V1.3.html?raw'
 import './App.css'
 
 const pages = [
@@ -13,9 +15,11 @@ const pages = [
   { id: 'puzzles', title: 'Tactical Puzzles', html: puzzlesPage },
   { id: 'studies', title: 'Curriculum Studies', html: studiesPage },
   { id: 'practice', title: 'Practice Sessions', html: practicePage },
+  { id: 'trainings', title: 'Trainings', html: trainingsPage },
   { id: 'computer', title: 'Play vs Computer', html: computerPage },
   { id: 'online', title: 'Play Online', html: onlinePage },
   { id: 'blindfold', title: 'Blindfold Chess Memory', html: blindfoldPage },
+  { id: 'streak', title: 'Puzzle Streak', html: streakPage },
 ]
 
 const integrationScript = `
@@ -57,6 +61,20 @@ function App() {
       if (event.source !== frameRef.current?.contentWindow) return
 
       const { type, page } = event.data ?? {}
+      if (type === 'GET_STUDENT') {
+        let student
+        try {
+          student = JSON.parse(localStorage.getItem('gambit_current_student') || 'null')
+        } catch (error) {
+          console.error('Unable to restore the saved student session', error)
+          return
+        }
+        if (student && typeof student === 'object') {
+          event.source.postMessage({ type: 'RESTORE_STUDENT', student }, '*')
+        }
+        return
+      }
+
       if (type === 'STUDENT_LOGGED_OUT') {
         setActivePageId('hub')
         return
@@ -74,23 +92,6 @@ function App() {
 
   return (
     <main className="portal-shell">
-      <header className="portal-header">
-        <a
-          className="portal-brand"
-          href="#home"
-          onClick={(event) => {
-            event.preventDefault()
-            setActivePageId('hub')
-          }}
-        >
-          <span className="portal-brand-icon" aria-hidden="true">♟</span>
-          <span>
-            <strong>Gambit Chess Academy</strong>
-            <small>Student Portal</small>
-          </span>
-        </a>
-      </header>
-
       <iframe
         key={activePage.id}
         ref={frameRef}

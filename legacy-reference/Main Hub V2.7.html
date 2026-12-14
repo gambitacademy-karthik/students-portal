@@ -99,29 +99,30 @@
   <div id="portal-container" class="hidden flex-1 flex flex-col">
     <!-- NAVIGATION HEADER -->
     <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
-      <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <div class="flex items-center space-x-3">
+      <div class="max-w-7xl mx-auto flex flex-col gap-3 lg:flex-row lg:flex-nowrap lg:items-center lg:justify-between">
+        <div class="flex min-w-0 items-center space-x-3">
           <div class="bg-gradient-to-tr from-indigo-600 to-amber-400 text-white p-2.5 rounded-2xl font-bold shadow-md">♟️</div>
-          <div>
+          <div class="min-w-0">
+            <p class="text-[11px] sm:text-xs font-semibold tracking-wide text-amber-300">Gambit Chess Academy</p>
             <h1 class="text-sm sm:text-base font-bold text-white tracking-wide">Student Portal</h1>
             <p class="text-[11px] text-slate-400">Welcome, <span id="logged-student-name" class="font-bold text-slate-200">Student</span></p>
           </div>
         </div>
 
         <!-- NAVIGATION BAR -->
-        <div class="flex items-center bg-slate-950 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap gap-1">
-          <button class="px-3 py-1.5 rounded-xl font-bold bg-indigo-600 text-white shadow">🏠 Home</button>
-          <button onclick="navTo('puzzles')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎯 Puzzles</button>
-          <button onclick="navTo('studies')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">📚 Studies</button>
-          <button onclick="navTo('practice')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">⚡ Practice</button>
-          <button onclick="navTo('trainings')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🎓 Trainings</button>
-          <button onclick="navTo('computer')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🤖 Play vs Computer</button>
-          <button onclick="navTo('online')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🌐 Play Online</button>
-          <button onclick="navTo('streak')" class="px-3 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition">🔥 Streak</button>
-          <button onclick="navTo('blindfold')" class="px-3 py-1.5 rounded-xl font-bold text-amber-400 hover:text-amber-300 transition">🧠 Blindfold</button>
+        <div class="flex w-full flex-wrap items-center justify-center gap-1 rounded-2xl border border-slate-800 bg-slate-950 p-1 text-[11px] sm:text-xs lg:w-auto lg:flex-1">
+          <button class="px-2 py-1.5 rounded-xl font-bold bg-indigo-600 text-white shadow sm:px-3">🏠 Home</button>
+          <button onclick="navTo('puzzles')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">🎯 Puzzles</button>
+          <button onclick="navTo('studies')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">📚 Studies</button>
+          <button onclick="navTo('practice')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">⚡ Practice</button>
+          <button onclick="navTo('trainings')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">🎓 Trainings</button>
+          <button onclick="navTo('computer')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">🤖 Play vs Computer</button>
+          <button onclick="navTo('online')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">🌐 Play Online</button>
+          <button onclick="navTo('streak')" class="px-2 py-1.5 rounded-xl font-bold text-slate-400 hover:text-white transition sm:px-3">🔥 Streak</button>
+          <button onclick="navTo('blindfold')" class="px-2 py-1.5 rounded-xl font-bold text-amber-400 hover:text-amber-300 transition sm:px-3">🧠 Blindfold</button>
         </div>
 
-        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5">
+        <button onclick="logoutStudent()" class="self-end bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 lg:self-auto">
           🚪 Logout
         </button>
       </div>
@@ -132,7 +133,6 @@
         <!-- WELCOME BANNER -->
         <div class="relative overflow-hidden rounded-3xl bg-gradient-to-r from-indigo-900 via-slate-900 to-slate-950 p-6 sm:p-8 border border-indigo-500/20 shadow-2xl">
           <div class="relative z-10 max-w-2xl">
-            <span class="inline-block px-3 py-1 rounded-full text-xs font-bold bg-amber-400/20 text-amber-300 border border-amber-400/30 mb-3">👑 Gambit Chess Academy</span>
             <h2 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight mb-2">Ready to train today, <span id="home-student-name" class="text-amber-400">Student</span>?</h2>
             <p class="text-xs sm:text-sm text-slate-300 leading-relaxed">Choose a training module below to enter its dedicated arena page.</p>
           </div>
@@ -140,7 +140,7 @@
         </div>
 
         <!-- MODULES GRID (ORDERED 1 TO 8) -->
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 items-stretch">
+        <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5 xl:gap-6 items-stretch">
           
           <!-- 1. Daily Puzzles -->
           <div onclick="navTo('puzzles')" class="group bg-slate-900 border border-slate-800 hover:border-indigo-500/60 rounded-3xl p-6 shadow-xl transition cursor-pointer flex flex-col justify-between">

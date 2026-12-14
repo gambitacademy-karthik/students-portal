@@ -1,0 +1,1110 @@
+<!DOCTYPE html>
+<html lang="en" style="background-color: #050811;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Puzzle Streak - Gambit Chess Academy</title>
+
+  <style>
+    :root, html, body {
+      background-color: #050811 !important;
+      background: #050811 !important;
+      color: #f8fafc !important;
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Outfit', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+    .hidden { display: none !important; }
+  </style>
+
+  <script>
+    // Address Bar Cleaner: Immediately scrub query params if present
+    try {
+      if (window.history && window.history.replaceState) {
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+      if (window.top && window.top !== window && window.top.location.search) {
+        window.top.history.replaceState({}, window.top.document.title, window.top.location.pathname);
+      }
+    } catch(e) {}
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="preconnect" href="https://jchcpqbekeimcdpjlmvi.supabase.co" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <style>
+    body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+
+    .square-55d63, .piece-417db {
+      cursor: pointer !important;
+      touch-action: manipulation;
+      user-select: none;
+    }
+
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .highlight-engine-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
+
+    .board-coord-container {
+      position: relative; padding: 18px 18px 24px 24px; background-color: #0f172a; border-radius: 1.5rem;
+      border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+    }
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute; bottom: 6px; left: 24px; right: 18px;
+      color: #ffffff; font-size: 14px; font-weight: 900; font-family: monospace; letter-spacing: 2px; text-transform: uppercase;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute; top: 18px; bottom: 24px;
+      left: 6px; width: 14px; color: #ffffff; font-size: 14px; font-weight: 900; font-family: monospace; text-align: center;
+    }
+
+    #board-popup-overlay.hidden, #promotion-modal.hidden {
+      display: none !important;
+      pointer-events: none !important;
+    }
+
+    @keyframes popIn {
+      0% { transform: scale(0.85); opacity: 0; }
+      100% { transform: scale(1); opacity: 1; }
+    }
+    .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    @keyframes firePulse {
+      0%, 100% { transform: scale(1); filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.6)); }
+      50% { transform: scale(1.08); filter: drop-shadow(0 0 12px rgba(245, 158, 11, 1)); }
+    }
+    .fire-glow { animation: firePulse 1.6s infinite ease-in-out; }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #070a14; border-radius: 8px; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-amber-500 selection:text-slate-950 bg-[#050811]">
+  <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- AUTH REQUIRED MODAL -->
+  <div id="auth-gate-modal" class="fixed inset-0 bg-slate-950/95 z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 sm:p-8 max-w-sm w-full text-center shadow-2xl animate-pop-in">
+      <div class="w-16 h-16 bg-amber-400/20 text-amber-400 rounded-2xl flex items-center justify-center text-3xl mx-auto mb-4 border border-amber-400/30">🔒</div>
+      <h3 class="text-lg font-extrabold text-white mb-2">Login Required</h3>
+      <p class="text-xs text-slate-400 leading-relaxed mb-6">Please log in through the Student Portal to play Puzzle Streak and record high scores.</p>
+      <button onclick="navToHub()" class="w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3.5 rounded-2xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+        Go to Portal Login ➔
+      </button>
+    </div>
+  </div>
+
+  <!-- NAVIGATION HEADER WITH ONLY "BACK TO STUDENT PORTAL" BUTTON -->
+  <header class="border-b border-slate-800/80 bg-slate-900/90 backdrop-blur sticky top-0 z-40 px-3 sm:px-6 py-3">
+    <div class="max-w-7xl mx-auto flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+      <div onclick="navToHub()" class="flex items-center space-x-3 cursor-pointer">
+        <div class="bg-gradient-to-tr from-amber-500 to-orange-500 text-slate-950 p-2.5 rounded-2xl font-black shadow-md text-lg fire-glow">🔥</div>
+        <div>
+          <h1 class="text-sm sm:text-base font-bold text-white tracking-wide flex items-center gap-2">
+            <span>Puzzle Streak</span>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-300 border border-amber-400/30 font-mono font-bold uppercase tracking-wider">Tactical Rush</span>
+          </h1>
+          <p class="text-[11px] text-slate-400">Student: <span id="student-name-header" class="text-amber-400 font-bold">Connecting...</span></p>
+        </div>
+      </div>
+
+      <!-- SINGLE RETURN BUTTON -->
+      <div class="flex w-full items-center gap-3 sm:w-auto">
+        <button onclick="navToHub()" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Student Portal</span>
+        </button>
+      </div>
+
+      <!-- RIGHT: STREAK HUD & LOGOUT -->
+      <div class="flex flex-wrap items-center justify-end gap-2">
+        <span id="streak-sync-status" role="status" class="text-[10px] text-amber-400 font-mono">⏳ Connecting</span>
+        <div class="flex items-center gap-2 bg-slate-950/90 border border-slate-800 px-3 py-1.5 rounded-2xl text-xs shadow-inner">
+          <span class="text-xs font-bold text-slate-400">Streak:</span>
+          <span id="streak-counter" class="text-lg font-black text-amber-400 font-mono fire-glow leading-none">0</span>
+          <span class="text-slate-600">|</span>
+          <span class="text-[11px] font-bold text-slate-400">Best:</span>
+          <span id="best-streak-counter" class="text-sm font-black text-emerald-400 font-mono leading-none">0</span>
+        </div>
+        <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN ARENA -->
+  <main class="max-w-7xl mx-auto w-full px-3 sm:px-6 py-5 flex-1 grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+
+    <!-- LEFT SIDEBAR: HUD / STREAK STATS -->
+    <section class="flex flex-col gap-4 md:col-span-5 lg:col-span-4 sticky top-20">
+
+      <!-- Big Flame Stats Card -->
+      <div class="bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/30 border border-slate-800 rounded-3xl p-5 shadow-2xl relative overflow-hidden">
+        <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-2xl">🔥</span>
+            <div>
+              <h3 class="text-sm font-extrabold text-white leading-tight">Streak Run</h3>
+              <p class="text-[10px] text-slate-400">One mistake ends the run!</p>
+            </div>
+          </div>
+          <span id="pool-count-badge" class="text-[10px] bg-slate-950 text-slate-400 border border-slate-800 px-2.5 py-1 rounded-full font-mono font-bold">Loading...</span>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 mb-4">
+          <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3 text-center">
+            <span class="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block mb-1">Current</span>
+            <div id="side-streak-score" class="text-4xl font-black text-amber-400 font-mono">0</div>
+          </div>
+          <div class="bg-slate-950/80 border border-slate-800/90 rounded-2xl p-3 text-center">
+            <span class="text-[10px] uppercase tracking-wider font-extrabold text-slate-500 block mb-1">Session Best</span>
+            <div id="side-best-score" class="text-4xl font-black text-emerald-400 font-mono">0</div>
+          </div>
+        </div>
+
+        <div class="p-3 bg-slate-950 rounded-2xl border border-slate-800/90">
+          <div class="flex items-center justify-between text-xs mb-1">
+            <span class="text-slate-400 font-semibold">Source:</span>
+            <span id="streak-puzzle-source" class="font-mono text-amber-300 font-bold truncate max-w-[180px]">Curriculum Tactical Pool</span>
+          </div>
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-400 font-semibold">Rules:</span>
+            <span class="text-slate-300 font-medium">Solve till you fail</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Turn & Target Feedback Box -->
+      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-4 shadow-xl">
+        <div class="flex items-center justify-between mb-2">
+          <span id="streak-goal-badge" class="text-[10px] font-extrabold px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">Find the best move</span>
+          <span id="streak-puzzle-num" class="text-xs text-slate-400 font-mono">Puzzle #1</span>
+        </div>
+        <div id="status-message" class="p-3 rounded-2xl bg-slate-950 border border-slate-800 text-xs text-center font-bold text-slate-300 min-h-[46px] flex items-center justify-center">
+          Solve the tactic to keep your streak alive!
+        </div>
+      </div>
+
+      <!-- Action Buttons -->
+      <div class="flex gap-2">
+        <button onclick="skipOrGiveUp()" class="flex-1 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 font-bold py-2.5 rounded-2xl text-xs transition active:scale-95">
+          🏳️ Give Up Run
+        </button>
+        <button onclick="flipBoard()" class="bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-white border border-slate-800 font-bold py-2.5 px-4 rounded-2xl text-xs transition active:scale-95">
+          🔄 Flip
+        </button>
+      </div>
+
+    </section>
+
+    <!-- RIGHT SECTION: CHESS BOARD -->
+    <section class="flex flex-col items-center w-full md:col-span-7 lg:col-span-8">
+
+      <!-- Board Header Indicator -->
+      <div class="w-full max-w-[620px] flex justify-between items-center mb-2.5 bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-2xl shadow">
+        <div class="flex items-center space-x-2">
+          <span id="turn-dot" class="w-3.5 h-3.5 rounded-full bg-white border border-slate-400"></span>
+          <span id="turn-indicator" class="text-xs font-bold text-slate-200">White to Move</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-xs font-mono font-bold text-amber-400 flex items-center gap-1">
+            <span>🔥</span> Run in Progress
+          </span>
+        </div>
+      </div>
+
+      <!-- Board Frame with Coordinates -->
+      <div class="w-full max-w-[620px]">
+        <div class="board-coord-container">
+          <div id="rank-labels" class="board-rank-labels">
+            <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
+          </div>
+          <div id="board" class="w-full aspect-square rounded-lg overflow-hidden border border-slate-700/60 shadow-inner"></div>
+          <div id="file-labels" class="board-file-labels">
+            <span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>
+          </div>
+
+          <!-- STREAK OVERLAY (SUCCESS / GAME OVER POPUP) -->
+          <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[3px] z-40 hidden items-center justify-center p-4 rounded-3xl" style="display: none;">
+            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl text-center max-w-[340px] w-full animate-pop-in relative">
+              <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg">✓</div>
+              <h3 id="popup-title" class="text-lg font-extrabold text-white tracking-wide mb-1">Correct!</h3>
+              <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4 leading-relaxed">Streak continues!</p>
+              <button id="popup-action-btn" onclick="startNewStreakRun()" class="hidden w-full bg-amber-400 hover:bg-amber-300 text-blue-950 font-black py-3 rounded-xl text-xs sm:text-sm shadow-xl transition active:scale-95">
+                Start New Streak 🔥
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- UNIVERSAL PAWN PROMOTION MODAL -->
+  <div id="promotion-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden items-center justify-center p-4" style="display: none;">
+    <div class="bg-slate-900 border border-slate-800 max-w-xs w-full rounded-2xl p-5 shadow-2xl text-center relative animate-pop-in">
+      <div class="flex items-center justify-between mb-1">
+        <h3 class="text-base font-bold text-white">Pawn Promotion</h3>
+        <button onclick="cancelPromotion()" class="text-slate-400 hover:text-white text-xs font-bold p-1">✕</button>
+      </div>
+      <p class="text-xs text-slate-400 mb-4">Select piece to promote:</p>
+      <div class="grid grid-cols-2 gap-3">
+        <button data-piece="q" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♕</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Queen (Q)</span>
+        </button>
+        <button data-piece="n" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♘</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Knight (N)</span>
+        </button>
+        <button data-piece="r" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♖</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Rook (R)</span>
+        </button>
+        <button data-piece="b" class="promo-choice-btn flex flex-col items-center justify-center p-3 rounded-xl bg-slate-950 hover:bg-indigo-500/20 hover:border-indigo-500 border border-slate-800 transition group active:scale-95">
+          <span class="text-4xl mb-1 text-slate-200 group-hover:scale-110 transition-transform">♗</span>
+          <span class="text-xs font-bold text-slate-300 group-hover:text-indigo-400">Bishop (B)</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SUPABASE_URL = 'https://jchcpqbekeimcdpjlmvi.supabase.co';
+    const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
+    const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY, { auth: { persistSession: false, storage: null } }) : null;
+
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png';
+
+    // 1. MULTI-SOURCE SESSION RESOLVER
+    function getAuthenticatedStudent() {
+      let stu = null;
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('student')) {
+          stu = JSON.parse(decodeURIComponent(params.get('student')));
+        } else if (params.get('student_id') || params.get('id')) {
+          stu = { id: params.get('student_id') || params.get('id'), f_name: params.get('name') || 'Student', l_name: '' };
+        }
+      } catch (e) {}
+
+      if (!stu || !stu.id) {
+        const keys = ['gambit_current_student', 'gca_student', 'gambit_student', 'student_session'];
+        for (const k of keys) {
+          try {
+            const raw = localStorage.getItem(k);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed && (parsed.id || parsed.student_id)) {
+                stu = { id: parsed.id || parsed.student_id, f_name: parsed.f_name || parsed.name || 'Student', l_name: parsed.l_name || '' };
+                break;
+              }
+            }
+          } catch (e) {}
+        }
+      }
+
+      if (stu && stu.id && stu.id !== 'STU-PLAYER' && stu.id !== 'STU-TEST') {
+        try {
+          localStorage.setItem('gambit_current_student', JSON.stringify(stu));
+        } catch(e) {}
+        return stu;
+      }
+      return null;
+    }
+
+    let currentStudent = getAuthenticatedStudent();
+
+    // Listen for Wix Parent Bridge Message
+    window.addEventListener('message', function(event) {
+      if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
+        const s = event.data.student;
+        currentStudent = { id: String(s.id), f_name: s.f_name, l_name: s.l_name };
+        try {
+          localStorage.setItem('gambit_current_student', JSON.stringify(currentStudent));
+        } catch(e) {}
+        $('#auth-gate-modal').addClass('hidden').css('display', 'none');
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+      }
+    });
+
+    if (!currentStudent || !currentStudent.id) {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
+      });
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'GET_STUDENT' }, '*');
+      }
+    } else {
+      document.addEventListener('DOMContentLoaded', () => {
+        $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+      });
+    }
+
+    function logoutStudent() {
+      try {
+        localStorage.removeItem('gambit_current_student');
+      } catch(e) {}
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'STUDENT_LOGGED_OUT' }, '*');
+        return;
+      }
+      window.location.replace('https://www.gambitchessacademy.com/students-portal');
+    }
+
+    // DIRECT RETURN TO STUDENT PORTAL
+    function navToHub() {
+      if (window.parent && window.parent !== window) {
+        window.parent.postMessage({ type: 'NAVIGATE', url: '/students-portal', page: 'hub' }, '*');
+      }
+      window.top.location.href = 'https://www.gambitchessacademy.com/students-portal';
+    }
+
+    // 2. STREAK STATE & PUZZLE POOL
+    const streakState = {
+      currentStreak: 0,
+      bestStreak: 0,
+      solvedInRun: 0,
+      isRunActive: true,
+      currentPuzzle: null,
+      currentPuzzleIdx: 0,
+      allPuzzles: [],
+      unplayedPool: [],
+      game: new Chess(),
+      board: null,
+      moveIndex: 0,
+      solutionMoves: [],
+      currentSumVariations: [],
+      activeCandidateVariations: [],
+      activeVariationIdx: 0,
+      selectedSquare: null,
+      lastTapHandledTime: 0,
+      pendingPromotion: null,
+      isGameOverOverlayShowing: false
+    };
+
+    function showToast(msg, type = 'info') {
+      const bg = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-indigo-600');
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${bg} text-white">${msg}</div>`);
+      $('#toast-container').append(toast);
+      setTimeout(() => toast.fadeOut(300, () => toast.remove()), 2500);
+    }
+
+    // PGN & SAN PARSERS
+    function cleanSan(s) {
+      if (!s) return '';
+      return String(s).replace(/[+#!\?]/g, '').replace(/\s+/g, '').replace(/[()]/g, '').toLowerCase().trim();
+    }
+
+    function extractPromotionPiece(moveStr) {
+      if (!moveStr) return null;
+      const m = String(moveStr).toLowerCase();
+      const match = m.match(/[=]?([qrbn])(?:[+#])?$/);
+      if (match) return match[1];
+      if (/^[a-h][1-8][a-h][1-8]([qrbn])$/.test(m)) return m[4];
+      return null;
+    }
+
+    function simpleHash(str) {
+      let hash = 0;
+      for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+      }
+      return Math.abs(hash).toString(36);
+    }
+
+    function validateLineWithFen(fen, lineMoves) {
+      const c = new Chess(fen);
+      const validated = [];
+      for (const rawMove of lineMoves) {
+        if (!rawMove) break;
+        let res = c.move(rawMove, { sloppy: true });
+        if (!res) {
+          const promo = extractPromotionPiece(rawMove);
+          if (promo) {
+            const stripped = rawMove.replace(/[=]?([qrbnQRBN])(?:[+#])?$/, '').replace(/[+#]/g, '');
+            res = c.move({ ...c.moves({ verbose: true }).find(m => m.san.startsWith(stripped) || m.to === stripped), promotion: promo });
+          }
+        }
+        if (!res) break;
+        validated.push(res.san);
+      }
+      return validated;
+    }
+
+    function parsePgnToLines(fen, pgnBody) {
+      if (!pgnBody) return [];
+      const cleanTokens = (str) => {
+        if (!str) return [];
+        return str.replace(/\{[^}]*\}/g, ' ').replace(/;[^\r\n]*/g, ' ').replace(/\$\d+/g, ' ').replace(/[!?]+/g, '').split(/\s+/).filter(m => m && !/^\d+\.+$/.test(m) && !['*', '1-0', '0-1', '1/2-1/2'].includes(m)).map(m => m.replace(/^\d+\.+/, '').trim()).filter(m => m.length > 0 && m !== '(' && m !== ')');
+      };
+
+      const cleanBody = (pgnBody || '').replace(/\{[^}]*\}/g, ' ').replace(/;[^\r\n]*/g, ' ');
+      const rawVariations = [];
+      let depth = 0, currentVar = '', mainText = '';
+
+      for (let i = 0; i < cleanBody.length; i++) {
+        const char = cleanBody[i];
+        if (char === '(') {
+          if (depth === 0) currentVar = '';
+          else currentVar += char;
+          depth++;
+        } else if (char === ')') {
+          depth--;
+          if (depth === 0) {
+            if (currentVar.trim().length > 0) rawVariations.push(currentVar.trim());
+            currentVar = '';
+          } else if (depth > 0) currentVar += char;
+        } else {
+          if (depth === 0) mainText += char;
+          else currentVar += char;
+        }
+      }
+
+      const rawMainTokens = cleanTokens(mainText);
+      const validatedMain = validateLineWithFen(fen, rawMainTokens);
+      const mainLine = validatedMain.length > 0 ? validatedMain : rawMainTokens;
+
+      if (rawVariations.length === 0) return [mainLine];
+
+      const allLines = [mainLine];
+      const seenKeys = new Set([mainLine.map(cleanSan).join(' ')]);
+
+      for (const varStr of rawVariations) {
+        const varTokens = cleanTokens(varStr);
+        if (varTokens.length === 0) continue;
+
+        let bestValidLine = null;
+        const fullDirectTest = validateLineWithFen(fen, varTokens);
+        if (fullDirectTest.length === varTokens.length && fullDirectTest.length > 0) {
+          bestValidLine = fullDirectTest;
+        } else {
+          for (const baseLine of allLines) {
+            for (let k = baseLine.length - 1; k >= 0; k--) {
+              const prefix = baseLine.slice(0, k);
+              const candidate = prefix.concat(varTokens);
+              const validCandidate = validateLineWithFen(fen, candidate);
+              if (validCandidate.length === candidate.length) { bestValidLine = validCandidate; break; }
+              if (validCandidate.length > prefix.length) {
+                if (!bestValidLine || validCandidate.length > bestValidLine.length) bestValidLine = validCandidate;
+              }
+            }
+            if (bestValidLine && bestValidLine.length >= varTokens.length) break;
+          }
+        }
+
+        if (bestValidLine && bestValidLine.length > 0) {
+          const key = bestValidLine.map(cleanSan).join(' ');
+          if (!seenKeys.has(key)) { seenKeys.add(key); allLines.push(bestValidLine); }
+        }
+      }
+      return allLines;
+    }
+
+    function splitPgnGames(text) {
+      if (!text) return [];
+      if (/\[Event\s+/i.test(text)) return text.split(/(?=\[Event\s+)/i).filter(g => g.trim().length > 0);
+      return text.split(/(?=\[FEN\s+)/i).filter(g => g.trim().length > 0);
+    }
+
+    function parsePGN(text, defaultName = "Tactic") {
+      const puzzles = [];
+      if (!text) return puzzles;
+      const games = splitPgnGames(text);
+      games.forEach((gameStr, idx) => {
+        const fenMatch = gameStr.match(/\[FEN\s+["']([^"']+)["']/i);
+        const eventMatch = gameStr.match(/\[Event\s+["']([^"']+)["']/i);
+        let title = eventMatch ? eventMatch[1].replace(/["']/g, '') : `${defaultName} #${idx+1}`;
+        const pgnBody = gameStr.replace(/\[[^\]]+\]/g, '');
+
+        if (fenMatch) {
+          let fen = fenMatch[1].trim();
+          const parts = fen.split(' ');
+          if (parts.length === 4) fen += ' 0 1';
+          else if (parts.length === 5) fen += ' 1';
+
+          const lines = parsePgnToLines(fen, pgnBody);
+          const mainLine = (lines && lines.length > 0) ? lines[0] : [];
+
+          if (mainLine && mainLine.length > 0) {
+            const id = `strk_${simpleHash(fen)}`;
+            puzzles.push({
+              id,
+              title,
+              fen,
+              solution: mainLine,
+              lines: lines
+            });
+          }
+        }
+      });
+      return puzzles;
+    }
+
+    const FALLBACK_STREAK_PUZZLES = [
+      { id: 'fb1', title: 'Tactics #1', fen: 'r1bqk2r/pppp1ppp/2n5/4p3/1bB1n3/5N2/PPPP1PPP/RNBQR1K1 w kq - 0 6', solution: ['Bxf7+', 'Kxf7', 'Nxe5+', 'Nxe5'], lines: [['Bxf7+', 'Kxf7', 'Nxe5+', 'Nxe5']] },
+      { id: 'fb2', title: 'Tactics #2', fen: 'r1bqkb1r/pppp1ppp/2n5/4p3/2B1n3/5N2/PPPP1PPP/RNBQ1RK1 b kq - 1 5', solution: ['d6', 'd4', 'Nc6', 'Nc3'], lines: [['d6', 'd4', 'Nc6', 'Nc3']] },
+      { id: 'fb3', title: 'Tactics #3', fen: '8/3pkP2/4p3/8/8/3K4/8/5R2 w - - 0 1', solution: ['f8=Q#'], lines: [['f8=Q#']] }
+    ];
+    let streakRefreshTimer = null;
+    let streakRefreshInProgress = false;
+    let streakRefreshPending = false;
+
+    function setStreakRealtimeStatus(status) {
+      const indicator = $('#streak-sync-status');
+      indicator.removeClass('text-amber-400 text-emerald-400 text-rose-400');
+      if (status === 'live') {
+        indicator.text('⚡ Live').addClass('text-emerald-400');
+      } else if (status === 'offline') {
+        indicator.text('⚠️ Offline').addClass('text-rose-400');
+      } else {
+        indicator.text('⏳ Connecting').addClass('text-amber-400');
+      }
+    }
+
+    function applyStreakPuzzlePool(puzzles) {
+      if (!Array.isArray(puzzles) || puzzles.length === 0) return false;
+      const currentPuzzleId = streakState.currentPuzzle && streakState.currentPuzzle.id;
+      streakState.allPuzzles = puzzles;
+      streakState.unplayedPool = puzzles
+        .filter(puzzle => puzzle.id !== currentPuzzleId)
+        .sort(() => Math.random() - 0.5);
+      $('#pool-count-badge').text(`${puzzles.length} Tactics Loaded`);
+      return true;
+    }
+
+    async function fetchStreakPuzzlePool() {
+      if (!supabaseClient) return [];
+      const [puzzlesRes, studiesRes] = await Promise.all([
+        supabaseClient.from('puzzles').select('title, pgn_text'),
+        supabaseClient.from('studies').select('title, pgn_text')
+      ]);
+      const combined = [];
+
+      if (puzzlesRes.error) {
+        console.warn('Unable to fetch puzzles from Supabase:', puzzlesRes.error);
+      } else if (puzzlesRes.data) {
+        puzzlesRes.data.forEach(row => {
+          if (row.pgn_text) combined.push(...parsePGN(row.pgn_text, row.title || 'Curriculum Puzzle'));
+        });
+      }
+
+      if (studiesRes.error) {
+        console.warn('Unable to fetch studies from Supabase:', studiesRes.error);
+      } else if (studiesRes.data) {
+        studiesRes.data.forEach(row => {
+          if (row.pgn_text) combined.push(...parsePGN(row.pgn_text, row.title || 'Study Tactic'));
+        });
+      }
+
+      const seenFens = new Set();
+      return combined.filter(puzzle => {
+        const fenKey = puzzle.fen.split(' ').slice(0, 4).join(' ');
+        if (seenFens.has(fenKey)) return false;
+        seenFens.add(fenKey);
+        return true;
+      });
+    }
+
+    async function refreshStreakPuzzlePool() {
+      if (!supabaseClient) {
+        setStreakRealtimeStatus('offline');
+        return;
+      }
+      if (streakRefreshInProgress) {
+        streakRefreshPending = true;
+        return;
+      }
+
+      streakRefreshInProgress = true;
+      try {
+        const puzzles = await fetchStreakPuzzlePool();
+        if (puzzles.length === 0) {
+          console.warn('Supabase returned no usable Puzzle Streak positions; keeping the current pool.');
+          return;
+        }
+        applyStreakPuzzlePool(puzzles);
+        try {
+          sessionStorage.setItem('gambit_streak_pool_json', JSON.stringify(puzzles));
+        } catch(error) {
+          console.warn('Unable to cache the Puzzle Streak pool:', error);
+        }
+      } catch(error) {
+        console.warn('Unable to refresh the Puzzle Streak pool from Supabase:', error);
+      } finally {
+        streakRefreshInProgress = false;
+        if (streakRefreshPending) {
+          streakRefreshPending = false;
+          scheduleStreakPuzzleRefresh();
+        }
+      }
+    }
+
+    function scheduleStreakPuzzleRefresh(delay = 250) {
+      if (streakRefreshTimer) clearTimeout(streakRefreshTimer);
+      streakRefreshTimer = setTimeout(() => {
+        streakRefreshTimer = null;
+        refreshStreakPuzzlePool();
+      }, delay);
+    }
+
+    function initializeStreakPuzzlePool() {
+      let initialPool = null;
+      try {
+        const cached = sessionStorage.getItem('gambit_streak_pool_json');
+        const parsed = cached ? JSON.parse(cached) : null;
+        if (Array.isArray(parsed) && parsed.length > 0) initialPool = parsed;
+      } catch(error) {
+        console.warn('Unable to read the cached Puzzle Streak pool:', error);
+      }
+
+      applyStreakPuzzlePool(initialPool || FALLBACK_STREAK_PUZZLES);
+      scheduleStreakPuzzleRefresh(0);
+    }
+
+    function startStreakRealtime() {
+      if (!supabaseClient) {
+        setStreakRealtimeStatus('offline');
+        return;
+      }
+
+      setStreakRealtimeStatus('connecting');
+      try {
+        supabaseClient
+          .channel('realtime:puzzle-streak')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'puzzles' }, scheduleStreakPuzzleRefresh)
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'studies' }, scheduleStreakPuzzleRefresh)
+          .subscribe((status, error) => {
+            if (status === 'SUBSCRIBED') {
+              setStreakRealtimeStatus('live');
+              scheduleStreakPuzzleRefresh();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              setStreakRealtimeStatus('offline');
+              console.warn('Puzzle Streak Supabase Realtime subscription failed:', error || status);
+            }
+          });
+      } catch(error) {
+        setStreakRealtimeStatus('offline');
+        console.warn('Unable to start Puzzle Streak Supabase Realtime:', error);
+      }
+    }
+
+    // 4. RANDOM PUZZLE PICKER & STREAK LIFECYCLE
+    function pickNextRandomPuzzle() {
+      if (streakState.unplayedPool.length === 0) {
+        streakState.unplayedPool = [...streakState.allPuzzles].sort(() => Math.random() - 0.5);
+      }
+      return streakState.unplayedPool.pop();
+    }
+
+    function startNewStreakRun() {
+      dismissPopup();
+      streakState.currentStreak = 0;
+      streakState.solvedInRun = 0;
+      streakState.isRunActive = true;
+      updateStreakHUD();
+      loadNextStreakPuzzle();
+    }
+
+    function updateStreakHUD() {
+      $('#streak-counter, #side-streak-score').text(streakState.currentStreak);
+      $('#best-streak-counter, #side-best-score').text(streakState.bestStreak);
+      $('#streak-puzzle-num').text(`Puzzle #${streakState.solvedInRun + 1}`);
+    }
+
+    function loadNextStreakPuzzle() {
+      const p = pickNextRandomPuzzle();
+      if (!p) return;
+
+      streakState.currentPuzzle = p;
+      streakState.moveIndex = 0;
+      streakState.selectedSquare = null;
+      streakState.pendingPromotion = null;
+      streakState.currentSumVariations = (p.lines && p.lines.length > 0) ? p.lines : [p.solution || []];
+      streakState.activeCandidateVariations = streakState.currentSumVariations.map((_, i) => i);
+      streakState.activeVariationIdx = 0;
+      streakState.solutionMoves = streakState.currentSumVariations[0] || [];
+
+      streakState.game = new Chess(p.fen);
+
+      $('#streak-puzzle-source').text(p.title || 'Curriculum Tactic');
+      $('#status-message').text('Your turn! Find the best move.').removeClass('text-rose-400 text-emerald-400 text-amber-300').addClass('text-slate-300');
+
+      const turn = streakState.game.turn();
+      const orientation = turn === 'w' ? 'white' : 'black';
+
+      $('#turn-indicator').text(turn === 'w' ? 'White to Move' : 'Black to Move');
+      $('#turn-dot').css('background-color', turn === 'w' ? '#ffffff' : '#1e293b');
+
+      updateCoordinates(orientation);
+
+      if (!streakState.board) {
+        streakState.board = Chessboard('board', {
+          position: p.fen,
+          orientation: orientation,
+          draggable: true,
+          showNotation: false,
+          pieceTheme: PIECE_THEME,
+          onDragStart: (source, piece) => {
+            if (!streakState.isRunActive || streakState.game.game_over() || streakState.moveIndex >= streakState.solutionMoves.length) return false;
+            if ((streakState.game.turn() === 'w' && piece.search(/^b/) !== -1) || (streakState.game.turn() === 'b' && piece.search(/^w/) !== -1)) return false;
+          },
+          onDrop: (source, target) => {
+            streakState.lastTapHandledTime = Date.now();
+            if (source === target || target === 'offboard') {
+              handleSquareTap(source);
+              return 'snapback';
+            }
+            if (isPromotionMove(source, target)) {
+              streakState.pendingPromotion = { source, target };
+              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+              return 'snapback';
+            }
+            clearSelection();
+            return handleStudentMove(source, target, null);
+          },
+          onSnapEnd: () => {
+            if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+            reapplyHighlights();
+          },
+          onSnapbackEnd: () => reapplyHighlights()
+        });
+      } else {
+        streakState.board.orientation(orientation);
+        streakState.board.position(p.fen, false);
+      }
+      clearSelection();
+      setTimeout(() => { if (streakState.board) streakState.board.resize(); }, 120);
+    }
+
+    function updateCoordinates(orientation) {
+      if (orientation === 'black') {
+        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
+        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
+      } else {
+        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
+        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
+      }
+    }
+
+    function flipBoard() {
+      if (!streakState.board) return;
+      const newOrientation = streakState.board.flip();
+      clearSelection();
+      updateCoordinates(newOrientation || streakState.board.orientation());
+    }
+
+    function removeHighlights() {
+      $('#board .square-55d63').removeClass('highlight-selected highlight-hint highlight-piece-hint highlight-engine-move');
+    }
+
+    function highlightSquare(sq, cls) {
+      $(`#board .square-${sq}`).addClass(cls);
+    }
+
+    function reapplyHighlights() {
+      if (!streakState.selectedSquare) return;
+      highlightSquare(streakState.selectedSquare, 'highlight-selected');
+      const moves = streakState.game.moves({ square: streakState.selectedSquare, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function selectSquare(sq) {
+      removeHighlights();
+      streakState.selectedSquare = sq;
+      highlightSquare(sq, 'highlight-selected');
+      const moves = streakState.game.moves({ square: sq, verbose: true });
+      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    }
+
+    function clearSelection() {
+      streakState.selectedSquare = null;
+      removeHighlights();
+    }
+
+    function isPromotionMove(source, target) {
+      const piece = streakState.game.get(source);
+      if (!piece || piece.type !== 'p') return false;
+      return streakState.game.moves({ square: source, verbose: true }).some(m => m.to === target && (m.flags.includes('p') || m.flags.includes('cp')));
+    }
+
+    function handleSquareTap(sq) {
+      if (!streakState.isRunActive || streakState.game.game_over() || streakState.moveIndex >= streakState.solutionMoves.length) return;
+      const piece = streakState.game.get(sq);
+
+      if (!streakState.selectedSquare) {
+        if (piece && piece.color === streakState.game.turn()) selectSquare(sq);
+        return;
+      }
+      if (streakState.selectedSquare === sq) { clearSelection(); return; }
+      if (piece && piece.color === streakState.game.turn()) { selectSquare(sq); return; }
+
+      const moves = streakState.game.moves({ square: streakState.selectedSquare, verbose: true });
+      const targetMove = moves.find(m => m.to === sq);
+
+      if (targetMove) {
+        const src = streakState.selectedSquare;
+        clearSelection();
+
+        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
+          streakState.pendingPromotion = { source: src, target: sq };
+          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
+        } else {
+          handleStudentMove(src, sq, null);
+        }
+      } else {
+        clearSelection();
+      }
+    }
+
+    function cancelPromotion() {
+      streakState.pendingPromotion = null;
+      $('#promotion-modal').addClass('hidden').css('display', 'none');
+      if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+      reapplyHighlights();
+    }
+
+    function compareMoveWithExpected(playedMove, expectedMoveStr) {
+      if (!playedMove || !expectedMoveStr) return false;
+      const pClean = cleanSan(playedMove.san);
+      const eClean = cleanSan(expectedMoveStr);
+
+      if (pClean === eClean) return true;
+      if (pClean.replace('=', '') === eClean.replace('=', '')) return true;
+
+      const playedUci = `${playedMove.from}${playedMove.to}${playedMove.promotion || ''}`.toLowerCase();
+      if (playedUci === eClean.replace(/[=+#]/g, '')) return true;
+
+      if (playedMove.promotion) {
+        const expectedPromo = extractPromotionPiece(expectedMoveStr);
+        if (expectedPromo && expectedPromo.toLowerCase() === playedMove.promotion.toLowerCase()) {
+          if (eClean.includes(playedMove.to)) {
+            if (playedMove.flags && playedMove.flags.includes('c')) {
+              const fileFrom = playedMove.from[0];
+              if (eClean.startsWith(fileFrom)) return true;
+            } else {
+              return true;
+            }
+          }
+        }
+      }
+      return false;
+    }
+
+    // 5. MOVE EVALUATION & LICHESS STREAK PROGRESSION
+    function handleStudentMove(source, target, promoPiece = null) {
+      const cleanPromo = promoPiece ? promoPiece.toLowerCase() : undefined;
+      const move = streakState.game.move({ from: source, to: target, promotion: cleanPromo || 'q' });
+
+      if (!move) {
+        if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+        return 'snapback';
+      }
+
+      const matchingVarIndices = (streakState.activeCandidateVariations || []).filter(idx => {
+        const line = streakState.currentSumVariations[idx];
+        if (!line || !line[streakState.moveIndex]) return false;
+        return compareMoveWithExpected(move, line[streakState.moveIndex]);
+      });
+
+      // WRONG MOVE: STREAK ENDED!
+      if (matchingVarIndices.length === 0) {
+        streakState.game.undo();
+        if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+        triggerStreakEnded(move.san);
+        return 'snapback';
+      }
+
+      // CORRECT MOVE: PROGRESS
+      if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+      streakState.activeCandidateVariations = matchingVarIndices;
+      streakState.activeVariationIdx = matchingVarIndices[0];
+      streakState.solutionMoves = streakState.currentSumVariations[streakState.activeVariationIdx];
+      streakState.moveIndex++;
+
+      const isComplete = streakState.game.in_checkmate() || streakState.moveIndex >= streakState.solutionMoves.length;
+      if (isComplete) {
+        onPuzzleSolvedSuccess();
+        return;
+      }
+
+      $('#status-message').text('✅ Best move! Playing opponent response...').removeClass('text-slate-300 text-rose-400').addClass('text-emerald-400 font-bold');
+
+      // Opponent response move
+      setTimeout(() => {
+        const nextMoveStr = streakState.solutionMoves[streakState.moveIndex];
+        if (nextMoveStr) {
+          let oppMove = streakState.game.move(nextMoveStr, { sloppy: true });
+
+          if (!oppMove) {
+            const oppPromo = extractPromotionPiece(nextMoveStr);
+            if (oppPromo) {
+              const stripped = nextMoveStr.replace(/[=]?([qrbnQRBN])(?:[+#])?$/, '').replace(/[+#]/g, '');
+              const candidate = streakState.game.moves({ verbose: true }).find(m => m.san.startsWith(stripped) || m.to === stripped);
+              if (candidate) oppMove = streakState.game.move({ from: candidate.from, to: candidate.to, promotion: oppPromo });
+            }
+          }
+
+          if (oppMove) {
+            if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+            streakState.moveIndex++;
+            clearSelection();
+
+            highlightSquare(oppMove.from, 'highlight-engine-move');
+            highlightSquare(oppMove.to, 'highlight-engine-move');
+
+            if (streakState.game.in_checkmate() || streakState.moveIndex >= streakState.solutionMoves.length) {
+              onPuzzleSolvedSuccess();
+            } else {
+              $('#status-message').text('Your turn to continue the tactical line!').removeClass('text-emerald-400').addClass('text-amber-300');
+            }
+          } else {
+            onPuzzleSolvedSuccess();
+          }
+        } else {
+          onPuzzleSolvedSuccess();
+        }
+      }, 350);
+    }
+
+    function onPuzzleSolvedSuccess() {
+      streakState.currentStreak++;
+      streakState.solvedInRun++;
+      if (streakState.currentStreak > streakState.bestStreak) {
+        streakState.bestStreak = streakState.currentStreak;
+      }
+
+      updateStreakHUD();
+
+      const praise = ["Nailed it! 🔥", "Brilliant! +1 Streak", "Flawless! Keep going", "Superb calculation!", "On fire! 🔥"];
+      const randomPraise = praise[Math.floor(Math.random() * praise.length)];
+
+      showGenericOverlay('✓', randomPraise, `Current Streak: ${streakState.currentStreak} 🔥`, 'bg-emerald-500 text-slate-950', false);
+
+      setTimeout(() => {
+        dismissPopup();
+        loadNextStreakPuzzle();
+      }, 800);
+    }
+
+    function triggerStreakEnded(failedMoveSan) {
+      streakState.isRunActive = false;
+      const finalScore = streakState.currentStreak;
+
+      $('#status-message')
+        .html(`❌ <span class="text-rose-400">Incorrect!</span> Move played: <b>${failedMoveSan}</b>`)
+        .addClass('text-rose-400');
+
+      showGenericOverlay(
+        '💔',
+        'Streak Ended!',
+        `You missed the winning continuation.<br>Final Score: <b class="text-amber-400 text-base font-mono font-black">${finalScore} Puzzles</b>`,
+        'bg-rose-500 text-white',
+        true
+      );
+    }
+
+    function skipOrGiveUp() {
+      if (!streakState.isRunActive) return;
+      triggerStreakEnded("Gave up");
+    }
+
+    function showGenericOverlay(icon, title, desc, iconBgClass, showRestartBtn) {
+      $('#popup-icon-container').html(icon).attr('class', `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg ${iconBgClass}`);
+      $('#popup-title').text(title);
+      $('#popup-desc').html(desc);
+      if (showRestartBtn) {
+        $('#popup-action-btn').removeClass('hidden');
+      } else {
+        $('#popup-action-btn').addClass('hidden');
+      }
+      $('#board-popup-overlay').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissPopup() {
+      $('#board-popup-overlay').addClass('hidden').css('display', 'none');
+    }
+
+    // 6. DOM INITIALIZATION
+    $(document).ready(async () => {
+      lucide.createIcons();
+
+      $('#board').on('error', 'img', function() {
+        const src = $(this).attr('src');
+        if (src && !$(this).data('fallback-tried')) {
+          $(this).data('fallback-tried', true);
+          const piece = src.substring(src.lastIndexOf('/') + 1);
+          $(this).attr('src', 'https://raw.githubusercontent.com/oakmac/chessboardjs/master/website/img/chesspieces/wikipedia/' + piece);
+        }
+      });
+
+      $(window).on('resize', () => {
+        if (streakState.board) streakState.board.resize();
+      });
+
+      $('.promo-choice-btn').on('click', function() {
+        const piece = $(this).attr('data-piece');
+        $('#promotion-modal').addClass('hidden').css('display', 'none');
+        if (streakState.pendingPromotion) {
+          const { source, target } = streakState.pendingPromotion;
+          streakState.pendingPromotion = null;
+          handleStudentMove(source, target, piece);
+          if (streakState.board) streakState.board.position(streakState.game.fen(), false);
+        }
+      });
+
+      let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
+
+      $('#board').on('touchstart', function(e) {
+        const t = e.originalEvent.touches[0];
+        touchStartX = t.clientX; touchStartY = t.clientY; touchStartTime = Date.now();
+      });
+
+      $('#board').on('touchend', function(e) {
+        const t = e.originalEvent.changedTouches[0];
+        const dist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY);
+        const duration = Date.now() - touchStartTime;
+
+        if (dist < 12 && duration < 400) {
+          const el = document.elementFromPoint(t.clientX, t.clientY);
+          if (!el) return;
+          const sqEl = $(el).closest('.square-55d63');
+          if (sqEl.length) {
+            const sq = sqEl.attr('data-square');
+            if (sq) {
+              streakState.lastTapHandledTime = Date.now();
+              handleSquareTap(sq);
+            }
+          }
+        }
+      });
+
+      $('#board').on('click', '.square-55d63', function(e) {
+        if (Date.now() - (streakState.lastTapHandledTime || 0) < 400) return;
+        const sq = $(this).attr('data-square') || $(e.target).closest('.square-55d63').attr('data-square');
+        if (sq) handleSquareTap(sq);
+      });
+
+      initializeStreakPuzzlePool();
+      startStreakRealtime();
+      startNewStreakRun();
+    });
+  </script>
+</body>
+</html>
