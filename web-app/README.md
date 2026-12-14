@@ -18,6 +18,6 @@ The GitHub Actions workflow at `../.github/workflows/deploy-pages.yml` builds th
 3. In Wix, add a CNAME DNS record with host `app` and value `gambitacademy-karthik.github.io`.
 4. Open **Actions** and wait for **Deploy Student Portal to GitHub Pages** to finish.
 
-The app URL will be `https://app.gambitchessacademy.com/`. The `www.gambitchessacademy.com` Wix site remains unchanged.
+The GitHub Pages URL is `https://gambitacademy-karthik.github.io/students-portal/`. To use `https://app.gambitchessacademy.com/`, set that custom domain in **Settings → Pages** and add a Wix CNAME record with host `app` and value `gambitacademy-karthik.github.io`. The `www.gambitchessacademy.com` Wix site remains unchanged.
 
 To publish changes, commit and push them to `dev` or `main`.
