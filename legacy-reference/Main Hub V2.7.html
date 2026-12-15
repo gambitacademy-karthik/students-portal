@@ -265,7 +265,7 @@
 
     // Listen for Wix Parent Bridge Message
     window.addEventListener('message', function(event) {
-      if (event.source === window.parent && event.origin === window.location.origin) {
+      if (event.source === window.parent && event.origin === window.parent.location.origin) {
         const message = event.data;
         if (message && message.type === 'PORTAL_AVAILABLE_STUDENT_COUNT') {
           const count = Number(message.count);

@@ -679,7 +679,7 @@ function App() {
         if (session && student) {
           event.source.postMessage(
             { type: 'RESTORE_STUDENT', student },
-            window.location.origin,
+            '*',
           )
         }
         return
@@ -707,7 +707,7 @@ function App() {
     if (activePageId !== 'hub') return
     frameRef.current?.contentWindow?.postMessage(
       { type: 'PORTAL_AVAILABLE_STUDENT_COUNT', count: availableStudentCount },
-      window.location.origin,
+      '*',
     )
   }, [activePageId, availableStudentCount])
 
@@ -741,7 +741,7 @@ function App() {
           if (activePageId === 'hub') {
             frameRef.current?.contentWindow?.postMessage(
               { type: 'PORTAL_AVAILABLE_STUDENT_COUNT', count: availableStudentCount },
-              window.location.origin,
+              '*',
             )
           }
         }}
