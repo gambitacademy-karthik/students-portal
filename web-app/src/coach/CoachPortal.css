@@ -1,0 +1,20 @@
+.coach-portal-shell {
+  width: 100%;
+  min-height: 100vh;
+  background: #050811;
+}
+
+.coach-portal-frame {
+  display: block;
+  width: 100%;
+  min-height: 100vh;
+  border: 0;
+  background: #050811;
+}
+
+.coach-portal-error {
+  margin: 0;
+  padding: 2rem;
+  color: #fecaca;
+  font: 600 1rem system-ui, sans-serif;
+}

@@ -19,13 +19,23 @@ self.addEventListener('install', (event) => {
       }
 
       const manifest = await response.json()
+      const studentEntry = manifest['index.html']
+      if (!studentEntry) {
+        throw new Error('The student app entry is missing from the PWA precache manifest.')
+      }
+
       const assets = new Set()
-      for (const entry of Object.values(manifest)) {
+      function addEntryAssets(entry) {
         if (entry.file) assets.add(entry.file)
         for (const file of [...(entry.css || []), ...(entry.assets || [])]) {
           assets.add(file)
         }
+        for (const importedKey of entry.imports || []) {
+          const importedEntry = manifest[importedKey]
+          if (importedEntry) addEntryAssets(importedEntry)
+        }
       }
+      addEntryAssets(studentEntry)
 
       const urls = [
         ...STATIC_URLS,
@@ -66,6 +76,11 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
+    const appShellPath = new URL(APP_SHELL_URL).pathname
+    if (requestUrl.pathname !== appShellPath && requestUrl.pathname !== `${appShellPath}index.html`) {
+      return
+    }
+
     event.respondWith(
       (async () => {
         const cache = await caches.open(CACHE_NAME)
