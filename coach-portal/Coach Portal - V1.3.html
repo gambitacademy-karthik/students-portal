@@ -1485,19 +1485,19 @@
       try {
         if (!supabaseClient) throw new Error("Supabase client unavailable");
 
-        const [coachAccessRes, studentsRes, activityRes, studyRes, batchesRes] = await Promise.all([
-          supabaseClient.rpc('portal_is_coach'),
+        const [staffAccessRes, studentsRes, activityRes, studyRes, batchesRes] = await Promise.all([
+          supabaseClient.rpc('portal_is_staff'),
           supabaseClient.from('students').select('*'),
           supabaseClient.from('student_activity_summary').select('*'),
           supabaseClient.from('student_study_activity').select('*').order('last_studied_at', { ascending: false }),
           supabaseClient.from('batches').select('*')
         ]);
 
-        if (coachAccessRes.error) {
-          throw new Error(`Unable to verify Coach Portal access: ${coachAccessRes.error.message}`);
+        if (staffAccessRes.error) {
+          throw new Error(`Unable to verify Coach Portal access: ${staffAccessRes.error.message}`);
         }
-        if (coachAccessRes.data !== true) {
-          throw new Error('This Supabase account is not authorized to view all student analytics.');
+        if (staffAccessRes.data !== true) {
+          throw new Error('This account is not registered as Coach Portal staff.');
         }
 
         const queryErrors = [

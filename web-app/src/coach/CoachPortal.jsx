@@ -22,6 +22,26 @@ const pageLoaders = {
 
 const pageByFilename = Object.fromEntries(pages.map((page) => [page.filename.toLowerCase(), page.id]))
 
+const supabaseSessionScript = `
+<script>
+(function () {
+  if (!window.supabase || window.supabase.__coachAuthPatched) return;
+  var createClient = window.supabase.createClient.bind(window.supabase);
+  window.supabase.createClient = function (url, key, options) {
+    var config = options || {};
+    var auth = Object.assign({}, config.auth || {}, {
+      autoRefreshToken: true,
+      detectSessionInUrl: false,
+      persistSession: true,
+      storage: window.localStorage
+    });
+    return createClient(url, key, Object.assign({}, config, { auth: auth }));
+  };
+  window.supabase.__coachAuthPatched = true;
+})();
+</script>
+`
+
 const boardFeaturesScript = `
 <script>
 (function () {
@@ -170,7 +190,12 @@ const boardFeaturesScript = `
 
 function preparePage(html) {
   const baseUrl = new URL('./', window.location.href).href
-  const withBase = html.replace(/<head\b[^>]*>/i, (head) => `${head}<base href="${baseUrl}">`)
+  const withBase = html
+    .replace(/<head\b[^>]*>/i, (head) => `${head}<base href="${baseUrl}">`)
+    .replace(
+      /(<script\b[^>]*src=["'][^"']*supabase[^"']*["'][^>]*>\s*<\/script>)/i,
+      `$1${supabaseSessionScript}`,
+    )
   const bodyEnd = withBase.toLowerCase().lastIndexOf('</body>')
   if (bodyEnd === -1) return `${withBase}${boardFeaturesScript}`
   return `${withBase.slice(0, bodyEnd)}${boardFeaturesScript}${withBase.slice(bodyEnd)}`
