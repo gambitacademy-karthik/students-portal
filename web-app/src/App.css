@@ -15,6 +15,120 @@
   background: #050811;
 }
 
+.challenge-overlay {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 1rem;
+  background: rgb(2 6 23 / 82%);
+  backdrop-filter: blur(6px);
+}
+
+.challenge-dialog {
+  width: min(100%, 22rem);
+  padding: 1.5rem;
+  border: 1px solid rgb(99 102 241 / 65%);
+  border-radius: 1.5rem;
+  background: #111827;
+  box-shadow: 0 24px 70px rgb(0 0 0 / 55%);
+  text-align: center;
+}
+
+.challenge-icon {
+  display: grid;
+  width: 4rem;
+  height: 4rem;
+  margin: 0 auto 0.9rem;
+  place-items: center;
+  border-radius: 1rem;
+  background: #5b2be0;
+  font-size: 2rem;
+}
+
+.challenge-dialog h2 {
+  margin: 0;
+  color: #f8fafc;
+  font-size: 1rem;
+  font-weight: 900;
+}
+
+.challenge-from {
+  margin: 0.45rem 0 0.8rem;
+  color: #a5b4fc;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.challenge-details {
+  margin: 0;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid #334155;
+  border-radius: 0.75rem;
+  background: #020617;
+  color: #fbbf24;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.challenge-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.6rem;
+  margin-top: 0.75rem;
+}
+
+.challenge-actions button {
+  min-height: 2.8rem;
+  border: 0;
+  border-radius: 0.8rem;
+  color: #f8fafc;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 800;
+}
+
+.challenge-actions button:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.challenge-accept {
+  background: #059669;
+}
+
+.challenge-accept:hover {
+  background: #10b981;
+}
+
+.challenge-decline {
+  background: #1e293b;
+}
+
+.challenge-decline:hover {
+  background: #334155;
+}
+
+.portal-notice {
+  position: fixed;
+  z-index: 110;
+  top: 1rem;
+  left: 50%;
+  max-width: min(90vw, 32rem);
+  padding: 0.75rem 1rem;
+  transform: translateX(-50%);
+  border: 1px solid #475569;
+  border-radius: 0.75rem;
+  background: #0f172a;
+  color: #f8fafc;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 40%);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-align: center;
+}
+
 .auth-screen {
   display: grid;
   min-height: 100vh;

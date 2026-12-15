@@ -785,8 +785,15 @@
     }
 
     async function refreshPuzzlesRealtime() {
-      const puzzles = await loadPuzzlesFromSupabase();
-      if (!puzzles || puzzles.length === 0) return;
+      let puzzles;
+      try {
+        puzzles = await loadPuzzlesFromSupabase(true);
+      } catch (error) {
+        console.error('Unable to refresh curriculum puzzles', error);
+        showToast('Unable to refresh puzzles. Please try again later.', 'error');
+        return;
+      }
+      if (puzzles.length === 0) return;
 
       state.allCloudPuzzles = puzzles;
       $('#roadmap-total-badge').text(`${puzzles.length} Puzzles`);
@@ -813,27 +820,86 @@
       $('#stat-solved-mobile').text(state.stats.solved);
     }
 
-    // Always fetches fresh puzzles directly from Supabase (no stale cache override)
-    async function loadPuzzlesFromSupabase() {
-      let allRows = [];
-      if (supabaseClient) {
+    function openPuzzleCache() {
+      if (!window.indexedDB) return Promise.resolve(null);
+      return new Promise((resolve, reject) => {
+        const request = window.indexedDB.open('gambit-student-portal-cache', 1);
+        request.onupgradeneeded = () => request.result.createObjectStore('datasets');
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('Unable to open the puzzle cache.'));
+      });
+    }
+
+    async function readPuzzleCache() {
+      const database = await openPuzzleCache();
+      if (!database) return null;
+      return new Promise((resolve, reject) => {
+        const request = database.transaction('datasets', 'readonly').objectStore('datasets').get('puzzles');
+        request.onsuccess = () => {
+          const cached = request.result;
+          database.close();
+          resolve(cached && Date.now() - cached.savedAt < 5 * 60 * 1000 && Array.isArray(cached.puzzles) ? cached.puzzles : null);
+        };
+        request.onerror = () => {
+          const error = request.error;
+          database.close();
+          reject(error || new Error('Unable to read the puzzle cache.'));
+        };
+      });
+    }
+
+    async function writePuzzleCache(puzzles) {
+      const database = await openPuzzleCache();
+      if (!database) return;
+      return new Promise((resolve, reject) => {
+        const transaction = database.transaction('datasets', 'readwrite');
+        transaction.objectStore('datasets').put({ savedAt: Date.now(), puzzles }, 'puzzles');
+        transaction.oncomplete = () => {
+          database.close();
+          resolve();
+        };
+        transaction.onerror = () => {
+          const error = transaction.error;
+          database.close();
+          reject(error || new Error('Unable to save the puzzle cache.'));
+        };
+        transaction.onabort = () => {
+          const error = transaction.error;
+          database.close();
+          reject(error || new Error('Puzzle cache save was aborted.'));
+        };
+      });
+    }
+
+    async function loadPuzzlesFromSupabase(forceRefresh = false) {
+      if (!forceRefresh) {
         try {
-          let from = 0;
-          const PAGE_SIZE = 1000;
-          while (true) {
-            const { data: rows, error } = await supabaseClient
-              .from('puzzles')
-              .select('id, title, pgn_text, created_at')
-              .range(from, from + PAGE_SIZE - 1)
-              .order('created_at', { ascending: true });
-              
-            if (error || !rows || rows.length === 0) break;
-            allRows.push(...rows);
-            if (rows.length < PAGE_SIZE) break;
-            from += PAGE_SIZE;
-          }
-        } catch(e) {}
+          const cachedPuzzles = await readPuzzleCache();
+          if (cachedPuzzles) return cachedPuzzles;
+        } catch (error) {
+          console.warn('Unable to read the puzzle cache; loading puzzles from the server.', error);
+        }
       }
+
+      if (!supabaseClient) throw new Error('The puzzle service is unavailable.');
+
+      const PAGE_SIZE = 1000;
+      const { count, error: countError } = await supabaseClient
+          .from('puzzles')
+          .select('id', { count: 'exact', head: true });
+      if (countError) throw countError;
+      if (!Number.isInteger(count) || count < 0) throw new Error('Unable to determine the number of curriculum puzzles.');
+      const pageOffsets = Array.from({ length: Math.ceil(count / PAGE_SIZE) }, (_, index) => index * PAGE_SIZE);
+      const pages = await Promise.all(pageOffsets.map(async from => {
+        const { data: rows, error } = await supabaseClient
+          .from('puzzles')
+          .select('id, title, pgn_text, created_at')
+          .range(from, from + PAGE_SIZE - 1)
+          .order('created_at', { ascending: true });
+        if (error) throw error;
+        return rows || [];
+      }));
+      const allRows = pages.flat();
 
       // Check for curriculum topic ordering saved by Coach Portal
       let topicOrderRow = allRows.find(r => (r.title || '').trim() === 'CURRICULUM_TOPIC_ORDER' || (r.title || '').trim() === '__TOPIC_ORDER__');
@@ -883,20 +949,26 @@
         p.globalNumber = idx + 1;
       });
 
+      try {
+        await writePuzzleCache(combined);
+      } catch (error) {
+        console.warn('Unable to save the puzzle cache.', error);
+      }
       return combined;
     }
 
     async function initArenaData() {
       try {
-        sessionStorage.removeItem('gambit_puzzles_v4');
-        sessionStorage.removeItem('gambit_puzzles_v5');
-        sessionStorage.removeItem('gambit_cached_puzzles');
-      } catch(e) {}
-
-      const puzzles = await loadPuzzlesFromSupabase();
-      if (puzzles && puzzles.length > 0) {
-        state.allCloudPuzzles = puzzles;
-        $('#roadmap-total-badge').text(`${puzzles.length} Puzzles`);
+        const puzzles = await loadPuzzlesFromSupabase();
+        if (puzzles.length > 0) {
+          state.allCloudPuzzles = puzzles;
+          $('#roadmap-total-badge').text(`${puzzles.length} Puzzles`);
+        } else {
+          showToast('No curriculum puzzles are available right now.', 'error');
+        }
+      } catch (error) {
+        console.error('Unable to load curriculum puzzles', error);
+        showToast('Unable to load puzzles. Please try again later.', 'error');
       }
 
       await syncStudentData(true);

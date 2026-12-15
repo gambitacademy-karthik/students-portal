@@ -202,7 +202,7 @@
           <div onclick="navTo('online')" class="group bg-slate-900 border border-slate-800 hover:border-sky-500/60 rounded-3xl p-6 shadow-xl transition cursor-pointer flex flex-col justify-between">
             <div>
               <div class="w-14 h-14 bg-sky-500/15 border border-sky-500/30 text-sky-400 rounded-2xl flex items-center justify-center text-3xl mb-4 group-hover:scale-110 transition">🌐</div>
-              <h3 class="text-lg font-extrabold text-white mb-2">Play Online Student</h3>
+              <h3 id="play-online-students-label" class="text-lg font-extrabold text-white mb-2">Play Online Student</h3>
               <p class="text-xs text-slate-400 leading-relaxed mb-4">Challenge fellow academy students in real-time matchmaking via interactive lobby channels.</p>
             </div>
             <span class="text-xs font-bold text-sky-400 flex items-center justify-between border-t border-slate-800 pt-4">Enter Lobby ➔</span>
@@ -265,6 +265,20 @@
 
     // Listen for Wix Parent Bridge Message
     window.addEventListener('message', function(event) {
+      if (event.source === window.parent && event.origin === window.location.origin) {
+        const message = event.data;
+        if (message && message.type === 'PORTAL_AVAILABLE_STUDENT_COUNT') {
+          const count = Number(message.count);
+          const label = document.getElementById('play-online-students-label');
+          if (label && Number.isInteger(count) && count >= 0) {
+            label.textContent = count > 0
+              ? `Play Online Students = ${count} ${count === 1 ? 'player' : 'players'} online`
+              : 'Play Online Student';
+          }
+          return;
+        }
+      }
+
       if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
         selectStudent(event.data.student, false);
       }

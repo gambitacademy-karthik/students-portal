@@ -630,7 +630,7 @@
         $('#auth-gate-modal').addClass('hidden').css('display', 'none');
         $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
         initOnlinePresence();
-        checkForRejoinableMatch();
+        if (!startPendingOnlineMatch()) checkForRejoinableMatch();
       }
     });
 
@@ -686,8 +686,82 @@
       blackTime: 600,
       incrementSec: 3,
       clockInterval: null,
-      pendingTargetStudent: null
+      pendingTargetStudent: null,
+      challengeLimits: {},
+      challengeLimitInterval: null,
+      drawOffersSent: 0,
+      drawOfferPending: false,
+      matchConcluded: false,
+      acceptingInviteId: null
     };
+
+    const CHALLENGE_LIMIT = 2;
+    const CHALLENGE_WINDOW_MS = 10 * 60 * 1000;
+    const CHALLENGE_REJECT_COOLDOWN_MS = 30 * 1000;
+
+    function loadChallengeLimits() {
+      if (!currentStudent) return;
+      try {
+        const saved = localStorage.getItem(`gambit_challenge_limits_${currentStudent.id}`);
+        const parsed = saved ? JSON.parse(saved) : {};
+        onlineState.challengeLimits = parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+      } catch (error) {
+        console.error('Unable to restore matchmaking request limits', error);
+        onlineState.challengeLimits = {};
+      }
+    }
+
+    function saveChallengeLimits() {
+      if (!currentStudent) return;
+      try {
+        localStorage.setItem(`gambit_challenge_limits_${currentStudent.id}`, JSON.stringify(onlineState.challengeLimits));
+      } catch (error) {
+        console.error('Unable to save matchmaking request limits', error);
+      }
+    }
+
+    function getChallengeStatus(opponentId) {
+      const now = Date.now();
+      const record = onlineState.challengeLimits[String(opponentId)] || { sentAt: [], cooldownUntil: 0 };
+      record.sentAt = Array.isArray(record.sentAt)
+        ? record.sentAt.filter(timestamp => Number.isFinite(timestamp) && now - timestamp < CHALLENGE_WINDOW_MS)
+        : [];
+      record.cooldownUntil = Number.isFinite(record.cooldownUntil) ? record.cooldownUntil : 0;
+      onlineState.challengeLimits[String(opponentId)] = record;
+
+      const cooldownRemaining = Math.max(0, record.cooldownUntil - now);
+      const rateLimitRemaining = record.sentAt.length >= CHALLENGE_LIMIT
+        ? Math.max(0, record.sentAt[0] + CHALLENGE_WINDOW_MS - now)
+        : 0;
+      const remainingMs = Math.max(cooldownRemaining, rateLimitRemaining);
+      return {
+        disabled: remainingMs > 0,
+        remainingMs,
+        attempts: record.sentAt.length
+      };
+    }
+
+    function updateChallengeButtons() {
+      $('.challenge-student-btn').each(function() {
+        const status = getChallengeStatus($(this).attr('data-opponent-id'));
+        const isPlaying = $(this).attr('data-player-playing') === 'true';
+        const disabled = isPlaying || status.disabled;
+        $(this)
+          .prop('disabled', disabled)
+          .toggleClass('bg-slate-800 text-slate-500 border border-slate-700 opacity-50 cursor-not-allowed', disabled)
+          .toggleClass('bg-indigo-600 text-white hover:bg-indigo-500 active:scale-95', !disabled)
+          .text(isPlaying ? 'Playing ⚔️' : (status.disabled ? `Wait ${Math.ceil(status.remainingMs / 1000)}s` : 'Challenge ⚔️'));
+      });
+    }
+
+    function recordChallengeRejection(opponentId) {
+      const record = onlineState.challengeLimits[String(opponentId)] || { sentAt: [], cooldownUntil: 0 };
+      record.cooldownUntil = Date.now() + CHALLENGE_REJECT_COOLDOWN_MS;
+      onlineState.challengeLimits[String(opponentId)] = record;
+      saveChallengeLimits();
+      updateChallengeButtons();
+      showToast('Challenge declined. You can try again after a short cooldown.', 'info');
+    }
 
     function showToast(msg, type = 'info') {
       const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
@@ -715,6 +789,12 @@
         $('#active-match-alert-modal').removeClass('hidden').css('display', 'flex');
         return;
       }
+      const challengeStatus = getChallengeStatus(targetId);
+      if (challengeStatus.disabled) {
+        showToast(`You can challenge this student again in ${Math.ceil(challengeStatus.remainingMs / 1000)} seconds.`, 'info');
+        updateChallengeButtons();
+        return;
+      }
       onlineState.pendingTargetStudent = { id: targetId, name: targetName };
       $('#send-invite-modal').removeClass('hidden').css('display', 'flex');
     }
@@ -724,9 +804,56 @@
       onlineState.pendingTargetStudent = null;
     }
 
-    function confirmAndSendInvite() {
+    async function acceptChallengeInvitation(invite, fromPendingStorage = false) {
+      if (!invite || !currentStudent || !onlineState.presenceChannel) return;
+      const inviteId = String(invite.matchId || '');
+      if (!inviteId || onlineState.acceptingInviteId === inviteId) return;
+      onlineState.acceptingInviteId = inviteId;
+      const pendingKey = `gambit_pending_accepted_challenge_${currentStudent.id}`;
+      const studentName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+
+      try {
+        const status = await onlineState.presenceChannel.send({
+          type: 'broadcast',
+          event: 'challenge-accept',
+          payload: {
+            matchId: invite.matchId,
+            fromId: invite.fromId,
+            toId: String(currentStudent.id),
+            toName: studentName,
+            hostColor: invite.hostColor,
+            targetColor: invite.targetColor,
+            baseMin: invite.baseMin,
+            incSec: invite.incSec
+          }
+        });
+        if (status !== 'ok') throw new Error('The challenger could not be notified.');
+        if (fromPendingStorage) localStorage.removeItem(pendingKey);
+        onlineState.incomingInvite = null;
+        $('#online-invite-modal').addClass('hidden').css('display', 'none');
+        showToast('Challenge accepted. Connecting to the match…', 'success');
+      } catch (error) {
+        console.error('Unable to accept matchmaking invitation', error);
+        showToast('Unable to accept this challenge. Please try again.', 'error');
+      } finally {
+        onlineState.acceptingInviteId = null;
+      }
+    }
+
+    async function confirmAndSendInvite() {
       if (!onlineState.pendingTargetStudent || !currentStudent) return;
       const target = onlineState.pendingTargetStudent;
+      const challengeStatus = getChallengeStatus(target.id);
+      if (challengeStatus.disabled) {
+        closeInviteModal();
+        updateChallengeButtons();
+        showToast(`You can challenge this student again in ${Math.ceil(challengeStatus.remainingMs / 1000)} seconds.`, 'info');
+        return;
+      }
+      if (!onlineState.presenceChannel) {
+        showToast('Matchmaking is not connected. Please try again.', 'error');
+        return;
+      }
 
       const chosenColor = $('#invite-color-select').val();
       let hostColorPref = chosenColor;
@@ -748,22 +875,38 @@
       const matchId = `match_${currentStudent.id}_${target.id}_${Date.now()}`;
       const myName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
 
-      onlineState.presenceChannel.send({
-        type: 'broadcast',
-        event: 'challenge-invite',
-        payload: {
-          matchId,
-          fromId: String(currentStudent.id),
-          fromName: myName,
-          toId: target.id,
-          hostColor: hostColorPref,
-          targetColor: targetColorPref,
-          baseMin: baseMin,
-          incSec: incSec
-        }
-      });
+      let sendStatus;
+      try {
+        sendStatus = await onlineState.presenceChannel.send({
+          type: 'broadcast',
+          event: 'challenge-invite',
+          payload: {
+            matchId,
+            fromId: String(currentStudent.id),
+            fromName: myName,
+            toId: target.id,
+            hostColor: hostColorPref,
+            targetColor: targetColorPref,
+            baseMin: baseMin,
+            incSec: incSec
+          }
+        });
+      } catch (error) {
+        console.error('Unable to send matchmaking invitation', error);
+        showToast('Invitation could not be sent. Please try again.', 'error');
+        return;
+      }
 
+      if (sendStatus !== 'ok') {
+        showToast('Invitation could not be sent. Please try again.', 'error');
+        return;
+      }
+      const record = onlineState.challengeLimits[String(target.id)] || { sentAt: [], cooldownUntil: 0 };
+      record.sentAt.push(Date.now());
+      onlineState.challengeLimits[String(target.id)] = record;
+      saveChallengeLimits();
       closeInviteModal();
+      updateChallengeButtons();
       showToast(`Invitation sent to ${target.name} (${baseMin}m + ${incSec}s)!`, 'info');
     }
 
@@ -771,6 +914,10 @@
       if (!currentStudent || !currentStudent.id || !supabaseClient) return;
       const studentId = String(currentStudent.id);
       const studentName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
+      loadChallengeLimits();
+      if (!onlineState.challengeLimitInterval) {
+        onlineState.challengeLimitInterval = setInterval(updateChallengeButtons, 1000);
+      }
 
       if (onlineState.presenceChannel) supabaseClient.removeChannel(onlineState.presenceChannel);
 
@@ -790,6 +937,10 @@
             $('#invite-details-badge').text(`${d.baseMin} min + ${d.incSec}s • Playing as ${d.targetColor}`);
             $('#online-invite-modal').removeClass('hidden').css('display', 'flex');
           }
+        })
+        .on('broadcast', { event: 'challenge-reject' }, payload => {
+          const d = payload.payload;
+          if (String(d.toId) === studentId) recordChallengeRejection(d.fromId);
         })
         .on('broadcast', { event: 'challenge-accept' }, async payload => {
           const d = payload.payload;
@@ -872,7 +1023,22 @@
         })
         .subscribe(async (status) => {
           if (status === 'SUBSCRIBED') {
-            await broadcastPresenceStatus('Available');
+            await broadcastPresenceStatus(onlineState.activeMatchId ? 'Playing' : 'Available');
+            const pendingKey = `gambit_pending_accepted_challenge_${studentId}`;
+            try {
+              const savedInvite = localStorage.getItem(pendingKey);
+              if (savedInvite) {
+                const invite = JSON.parse(savedInvite);
+                if (String(invite.toId) === studentId && invite.matchId) {
+                  await acceptChallengeInvitation(invite, true);
+                } else {
+                  throw new Error('Saved challenge invitation does not match the signed-in student.');
+                }
+              }
+            } catch (error) {
+              console.error('Unable to restore the accepted challenge', error);
+              showToast('Unable to restore the accepted challenge.', 'error');
+            }
           }
         });
     }
@@ -901,6 +1067,12 @@
           count++;
 
           const isPlaying = (u.status === 'Playing');
+          const challengeStatus = getChallengeStatus(u.id);
+          const opponentId = String(u.id).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+          const challengeDisabled = isPlaying || challengeStatus.disabled;
+          const challengeText = isPlaying
+            ? 'Playing ⚔️'
+            : (challengeStatus.disabled ? `Wait ${Math.ceil(challengeStatus.remainingMs / 1000)}s` : 'Challenge ⚔️');
 
           container.append(`
             <div class="p-4 rounded-2xl bg-slate-950 border border-slate-800 flex items-center justify-between">
@@ -915,9 +1087,11 @@
               </div>
               <button 
                 onclick="${isPlaying ? '' : `openInviteModal('${u.id}', '${u.name.replace(/'/g, "\\'")}')`}"
-                ${isPlaying ? 'disabled' : ''}
-                class="px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow ${isPlaying ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700' : 'bg-indigo-600 hover:bg-indigo-500 text-white active:scale-95'}">
-                ${isPlaying ? 'Playing ⚔️' : 'Challenge ⚔️'}
+                data-opponent-id="${opponentId}"
+                data-player-playing="${isPlaying}"
+                ${challengeDisabled ? 'disabled' : ''}
+                class="challenge-student-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow ${challengeDisabled ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700 opacity-50' : 'bg-indigo-600 hover:bg-indigo-500 text-white active:scale-95'}">
+                ${challengeText}
               </button>
             </div>
           `);
@@ -928,6 +1102,7 @@
       if (count === 0) {
         container.html('<div class="text-xs text-slate-500 text-center py-10">No other students online right now. Invite a classmate to log in!</div>');
       }
+      updateChallengeButtons();
     }
 
     // CHECK FOR REJOINABLE ACTIVE MATCH (WITH OVERLAY ALERT MODAL)
@@ -1051,6 +1226,49 @@
       }
     }
 
+    function startPendingOnlineMatch() {
+      if (!currentStudent || onlineState.activeMatchId) return Boolean(onlineState.activeMatchId);
+      const storageKey = `gambit_pending_online_match_${currentStudent.id}`;
+      let pendingMatch;
+      try {
+        const saved = localStorage.getItem(storageKey);
+        if (!saved) return false;
+        pendingMatch = JSON.parse(saved);
+        if (
+          !pendingMatch ||
+          !pendingMatch.matchId ||
+          !['w', 'b'].includes(pendingMatch.color) ||
+          !Number.isFinite(Number(pendingMatch.totalSec)) ||
+          !Number.isFinite(Number(pendingMatch.incSec))
+        ) {
+          throw new Error('Saved online match data is invalid.');
+        }
+        localStorage.removeItem(storageKey);
+        localStorage.setItem('gambit_active_online_match_id', pendingMatch.matchId);
+      } catch (error) {
+        console.error('Unable to restore the accepted online match', error);
+        showToast('Unable to restore the accepted match.', 'error');
+        return false;
+      }
+
+      onlineState.whiteId = pendingMatch.whiteId;
+      onlineState.whiteName = pendingMatch.whiteName;
+      onlineState.blackId = pendingMatch.blackId;
+      onlineState.blackName = pendingMatch.blackName;
+      setupMatchArena(
+        pendingMatch.matchId,
+        pendingMatch.color,
+        pendingMatch.opponentName,
+        Number(pendingMatch.totalSec),
+        Number(pendingMatch.totalSec),
+        Number(pendingMatch.incSec),
+        null,
+        '',
+        false
+      );
+      return true;
+    }
+
     function loadGameIntoChess(targetChess, fen, pgn) {
       if (pgn && typeof pgn === 'string' && pgn.trim()) {
         try {
@@ -1111,9 +1329,14 @@
       onlineState.whiteTime = (whiteTime !== undefined && whiteTime !== null) ? Number(whiteTime) : 600;
       onlineState.blackTime = (blackTime !== undefined && blackTime !== null) ? Number(blackTime) : 600;
       onlineState.incrementSec = Number(incSec) || 0;
+      onlineState.drawOffersSent = 0;
+      onlineState.drawOfferPending = false;
+      onlineState.matchConcluded = false;
+      updateDrawOfferButton();
 
       onlineState.game = new Chess();
       loadGameIntoChess(onlineState.game, initialFen, initialPgn);
+      updateDrawOfferButton();
 
       onlineState.firstMoveMade = (onlineState.game.history().length > 0 || isRejoining || (initialFen && !initialFen.startsWith('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR')));
 
@@ -1174,6 +1397,7 @@
           concludeGame('completed', winResult, 'Resignation', `🏆 ${payload.payload.resignedBy} resigned. You won!`);
         })
         .on('broadcast', { event: 'draw-offer' }, () => {
+          if (onlineState.matchConcluded) return;
           if (confirm("Opponent offered a draw. Do you accept?")) {
             onlineState.matchChannel.send({ type: 'broadcast', event: 'draw-accepted', payload: {} });
             concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Match drawn by mutual agreement.');
@@ -1491,8 +1715,11 @@
     }
 
     async function concludeGame(status, result, reason, message) {
+      if (onlineState.matchConcluded) return;
+      onlineState.matchConcluded = true;
       clearInterval(onlineState.clockInterval);
       clearInterval(onlineState.abortInterval);
+      updateDrawOfferButton();
 
       try { localStorage.removeItem('gambit_active_online_match_id'); } catch(e) {}
 
@@ -1577,15 +1804,41 @@
       }
     }
 
-    function offerOnlineDraw() {
-      if (onlineState.game.game_over()) return;
-      if (onlineState.matchChannel) {
-        onlineState.matchChannel.send({
+    function updateDrawOfferButton() {
+      const disabled = onlineState.matchConcluded || onlineState.drawOfferPending || onlineState.drawOffersSent >= 2 || onlineState.game.game_over();
+      $('#online-draw-btn')
+        .prop('disabled', disabled)
+        .toggleClass('opacity-50 cursor-not-allowed', disabled)
+        .text(onlineState.drawOffersSent >= 2 ? 'Draw offers used (2/2)' : `🤝 Draw (${onlineState.drawOffersSent}/2)`);
+    }
+
+    async function offerOnlineDraw() {
+      if (onlineState.matchConcluded || onlineState.game.game_over()) return;
+      if (onlineState.drawOffersSent >= 2) {
+        showToast('You have used both draw offers for this match.', 'info');
+        return;
+      }
+      if (!onlineState.matchChannel || onlineState.drawOfferPending) return;
+      onlineState.drawOfferPending = true;
+      updateDrawOfferButton();
+      try {
+        const sendStatus = await onlineState.matchChannel.send({
           type: 'broadcast',
           event: 'draw-offer',
           payload: { matchId: onlineState.activeMatchId, fromName: currentStudent ? currentStudent.f_name : 'Player' }
         });
+        if (sendStatus !== 'ok') {
+          showToast('Draw offer could not be sent. Please try again.', 'error');
+          return;
+        }
+        onlineState.drawOffersSent += 1;
         showToast("Draw offer sent to opponent.", "info");
+      } catch (error) {
+        console.error('Unable to send draw offer', error);
+        showToast('Draw offer could not be sent. Please try again.', 'error');
+      } finally {
+        onlineState.drawOfferPending = false;
+        updateDrawOfferButton();
       }
     }
 
@@ -1685,6 +1938,7 @@
       currentMoveIdx: 0,
       worker: null,
       isEngineReady: false,
+      engineError: null,
       isAnalyzing: false,
       whitePlayer: 'White',
       blackPlayer: 'Black'
@@ -1699,17 +1953,33 @@
 
         reviewState.worker.onmessage = (e) => {
           const msg = typeof e.data === 'string' ? e.data : '';
-          if (msg === 'uciok' || msg === 'readyok') {
+          if (msg === 'readyok') {
             reviewState.isEngineReady = true;
           }
           if (reviewState.currentAnalysisCallback) {
             reviewState.currentAnalysisCallback(msg);
           }
         };
+        reviewState.worker.onerror = (error) => {
+          reviewState.engineError = error;
+          console.error('Computer analysis engine failed', error);
+        };
 
         reviewState.worker.postMessage('uci');
         reviewState.worker.postMessage('isready');
-      } catch(e) {}
+      } catch (error) {
+        reviewState.engineError = error;
+        console.error('Unable to start the computer analysis engine', error);
+      }
+    }
+
+    async function waitForReviewEngine() {
+      const deadline = Date.now() + 15000;
+      while (!reviewState.isEngineReady) {
+        if (reviewState.engineError) throw reviewState.engineError;
+        if (Date.now() >= deadline) throw new Error('Computer analysis engine did not become ready in time.');
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
     }
 
     async function loadGameForReview(gameId) {
@@ -1742,7 +2012,10 @@
         reviewState.movesList = reviewState.game.history({ verbose: true });
         reviewState.currentMoveIdx = reviewState.movesList.length;
 
-        $('#btn-request-analysis').removeClass('hidden');
+        $('#btn-request-analysis')
+          .removeClass('hidden')
+          .prop('disabled', false)
+          .html('<span>⚡ Request Computer Analysis</span>');
         $('#analysis-progress-box').addClass('hidden');
         resetStatsDisplay();
 
@@ -1769,7 +2042,10 @@
         updateInspectionUI(reviewState.currentMoveIdx);
         drawAdvantageGraph();
 
-      } catch(e) {}
+      } catch (error) {
+        console.error('Unable to open the selected online match review', error);
+        showToast('Unable to open this match review. Please try again.', 'error');
+      }
     }
 
     function resetStatsDisplay() {
@@ -1821,8 +2097,23 @@
 
     // ON-DEMAND QUICK ANALYSIS (< 20 SECONDS TOTAL RUNTIME)
     async function runQuickAnalysis() {
-      if (reviewState.isAnalyzing || !reviewState.worker) return;
+      if (reviewState.isAnalyzing) return;
+      if (!reviewState.worker) {
+        showToast('Computer analysis engine is unavailable.', 'error');
+        return;
+      }
       reviewState.isAnalyzing = true;
+      $('#btn-request-analysis').prop('disabled', true).text('Preparing engine...');
+
+      try {
+        await waitForReviewEngine();
+      } catch (error) {
+        console.error('Unable to prepare computer analysis', error);
+        reviewState.isAnalyzing = false;
+        $('#btn-request-analysis').prop('disabled', false).html('<span>⚡ Request Computer Analysis</span>');
+        showToast('Computer analysis could not start. Please try again.', 'error');
+        return;
+      }
 
       $('#btn-request-analysis').addClass('hidden');
       $('#analysis-progress-box').removeClass('hidden');
@@ -2252,7 +2543,7 @@
 
       if (currentStudent && currentStudent.id) {
         initOnlinePresence();
-        checkForRejoinableMatch();
+        if (!startPendingOnlineMatch()) checkForRejoinableMatch();
       }
 
       $('.promo-choice-btn').on('click', function() {
@@ -2266,29 +2557,25 @@
       });
 
       $('#accept-invite-btn').on('click', () => {
-        $('#online-invite-modal').addClass('hidden').css('display', 'none');
-        if (onlineState.incomingInvite) {
-          const inv = onlineState.incomingInvite;
-          const myName = `${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student';
-
-          onlineState.presenceChannel.send({
-            type: 'broadcast',
-            event: 'challenge-accept',
-            payload: {
-              matchId: inv.matchId,
-              fromId: inv.fromId,
-              toId: String(currentStudent.id),
-              toName: myName,
-              hostColor: inv.hostColor,
-              targetColor: inv.targetColor,
-              baseMin: inv.baseMin,
-              incSec: inv.incSec
-            }
-          });
-        }
+        if (onlineState.incomingInvite) void acceptChallengeInvitation(onlineState.incomingInvite);
       });
 
       $('#reject-invite-btn').on('click', () => {
+        if (onlineState.incomingInvite && onlineState.presenceChannel) {
+          onlineState.presenceChannel.send({
+            type: 'broadcast',
+            event: 'challenge-reject',
+            payload: {
+              fromId: String(currentStudent.id),
+              toId: String(onlineState.incomingInvite.fromId),
+              matchId: onlineState.incomingInvite.matchId
+            }
+          }).then(status => {
+            if (status !== 'ok') console.error('Unable to notify the challenger that the invitation was declined', status);
+          }).catch(error => {
+            console.error('Unable to notify the challenger that the invitation was declined', error);
+          });
+        }
         $('#online-invite-modal').addClass('hidden').css('display', 'none');
         onlineState.incomingInvite = null;
       });
