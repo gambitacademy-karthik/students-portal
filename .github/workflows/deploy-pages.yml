@@ -40,6 +40,11 @@ jobs:
         env:
           VITE_BASE_PATH: ./
 
+      - name: Add Coach Portal pages
+        run: |
+          mkdir -p web-app/dist/coach-portal
+          cp coach-portal/*.html web-app/dist/coach-portal/
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
