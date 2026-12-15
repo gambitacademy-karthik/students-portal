@@ -178,6 +178,7 @@ function preparePage(html) {
 
 function CoachPortal() {
   const [activePageId, setActivePageId] = useState('dashboard')
+  const [loadAttempt, setLoadAttempt] = useState(0)
   const [pageLoad, setPageLoad] = useState({ pageId: null, html: null, error: null })
   const frameRef = useRef(null)
   const activePage = pages.find((page) => page.id === activePageId) || pages[0]
@@ -197,7 +198,7 @@ function CoachPortal() {
     return () => {
       active = false
     }
-  }, [activePageId])
+  }, [activePageId, loadAttempt])
 
   useEffect(() => {
     function handleNavigation(event) {
@@ -220,8 +221,14 @@ function CoachPortal() {
           srcDoc={preparePage(pageLoad.html)}
         />
       )}
+      {pageLoad.pageId !== activePageId && (
+        <p className="coach-portal-loading" role="status">Loading {activePage.title}…</p>
+      )}
       {pageLoad.pageId === activePageId && pageLoad.error && (
-        <p className="coach-portal-error" role="alert">{pageLoad.error}</p>
+        <div className="coach-portal-error" role="alert">
+          <p>{pageLoad.error}</p>
+          <button type="button" onClick={() => setLoadAttempt((attempt) => attempt + 1)}>Retry</button>
+        </div>
       )}
     </main>
   )
