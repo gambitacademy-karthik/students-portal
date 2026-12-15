@@ -16,11 +16,5 @@ export default defineConfig({
   },
   build: {
     manifest: 'precache-manifest.json',
-    rollupOptions: {
-      input: {
-        student: resolve(rootDir, 'index.html'),
-        coach: resolve(rootDir, 'coach-portal/index.html'),
-      },
-    },
   },
 })

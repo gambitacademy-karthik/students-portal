@@ -40,15 +40,6 @@ jobs:
         env:
           VITE_BASE_PATH: ./
 
-      - name: Add Coach Portal pages
-        run: |
-          mkdir -p web-app/dist/coach-portal
-          for page in coach-portal/*.html; do
-            if [ "$(basename "$page")" != "index.html" ]; then
-              cp "$page" web-app/dist/coach-portal/
-            fi
-          done
-
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 
