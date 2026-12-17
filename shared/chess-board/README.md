@@ -59,7 +59,7 @@ React / Vite: `academy-board.js` is a classic script that exposes `window.Academ
 - **Coordinates** — optional outside rank/file label elements that follow orientation and flips.
 - **Pawn promotion** — detects promotion moves (push and capture), opens a modal, and passes the chosen piece to `onMove`. Uses an existing `#promotion-modal`-style element or creates a built-in modal automatically.
 - **Flip, resize, orientation** — proxies `position()`, `orientation()`, `flip()`, `resize()`; auto resize uses `ResizeObserver` + window resize for iframes and mobile.
-- **Piece-theme fallback** — failed piece image loads fall back to the GitHub raw theme.
+- **Self-contained piece set** — the standard Wikipedia pieces are embedded as data URIs, so boards render without depending on an external image host. Failed loads for custom themes fall back to the embedded pieces and then the GitHub raw theme.
 - **Static boards** — pass `interactive: false` for review/mini boards.
 
 ## Options
@@ -71,6 +71,7 @@ React / Vite: `academy-board.js` is a classic script that exposes `window.Academ
 | `draggable` | `true` | Enable drag & drop. |
 | `showNotation` | `false` | chessboard.js built-in inner notation (the kit's external labels are separate). |
 | `pieceTheme` | Wikipedia CDN | chessboard.js piece theme. |
+| `useInlinePieces` | `true` | Serve standard Wikipedia piece codes from the embedded data URIs instead of an external image host. |
 | `interactive` | `true` | Set `false` for static boards (review, mini previews). |
 | `game` | `null` | Chess instance or getter (`() => state.game`). |
 | `canInteract(game)` | always `true` | Global guard, e.g. `() => isPlayerTurn()`. |

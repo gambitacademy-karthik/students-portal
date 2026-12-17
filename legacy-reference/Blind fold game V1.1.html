@@ -474,7 +474,11 @@
     function getPieceImgUrl(char) {
       const colorPrefix = (char === char.toUpperCase()) ? 'w' : 'b';
       const type = char.toUpperCase();
-      return PIECE_THEME.replace('{piece}', colorPrefix + type);
+      const pieceCode = colorPrefix + type;
+      if (window.AcademyBoard && typeof window.AcademyBoard.pieceImageSrc === 'function') {
+        return window.AcademyBoard.pieceImageSrc(pieceCode);
+      }
+      return PIECE_THEME.replace('{piece}', pieceCode);
     }
 
     function buildBoardUI() {
