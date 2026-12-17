@@ -113,7 +113,7 @@
       animation: pulse 1s infinite;
     }
 
-    #board-popup-overlay.hidden, #promotion-modal.hidden, #active-match-alert-modal.hidden { display: none !important; }
+    #board-popup-overlay.hidden, #promotion-modal.hidden, #active-match-alert-modal.hidden, #online-invite-modal.hidden, #draw-offer-modal.hidden { display: none !important; }
     @keyframes popIn { 0% { transform: scale(0.85); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
     .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
   </style>
@@ -545,6 +545,20 @@
     </div>
   </div>
 
+  <!-- INCOMING DRAW OFFER MODAL -->
+  <div id="draw-offer-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-indigo-500/50 rounded-3xl p-6 shadow-2xl text-center max-w-[320px] w-full animate-pop-in" role="dialog" aria-modal="true" aria-labelledby="draw-offer-title">
+      <div class="w-16 h-16 bg-indigo-600 text-white rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg shadow-indigo-600/40" aria-hidden="true">🤝</div>
+      <h3 id="draw-offer-title" class="text-base font-extrabold text-white tracking-wide mb-1">Draw Offer!</h3>
+      <p id="draw-offer-from-text" class="text-xs text-indigo-300 font-medium mb-1">Your opponent offered a draw.</p>
+      <div id="draw-offer-details-badge" class="my-3 py-1.5 px-3 rounded-xl bg-slate-950 border border-slate-800 text-[11px] font-mono text-amber-300 font-bold">Accept to end the match as a draw</div>
+      <div class="flex gap-2">
+        <button id="accept-draw-offer-btn" type="button" class="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white font-bold py-2.5 rounded-xl text-xs transition">Accept</button>
+        <button id="reject-draw-offer-btn" type="button" class="flex-1 bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2.5 rounded-xl text-xs transition">Decline</button>
+      </div>
+    </div>
+  </div>
+
   <!-- UNIVERSAL PAWN PROMOTION MODAL -->
   <div id="promotion-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
     <div class="bg-slate-900 border border-slate-800 max-w-xs w-full rounded-2xl p-5 shadow-2xl text-center relative animate-pop-in">
@@ -679,6 +693,7 @@
       challengeLimitInterval: null,
       drawOffersSent: 0,
       drawOfferPending: false,
+      incomingDrawOffer: false,
       matchConcluded: false,
       acceptingInviteId: null
     };
@@ -1308,6 +1323,7 @@
 
     function setupMatchArena(matchId, myColor, oppName, whiteTime, blackTime, incSec, initialFen, initialPgn, isRejoining = false) {
       dismissGenericPopup();
+      dismissIncomingDrawOffer();
       broadcastPresenceStatus('Playing');
       $('#rejoin-match-banner').addClass('hidden');
       $('#active-match-alert-modal').addClass('hidden').css('display', 'none');
@@ -1384,16 +1400,12 @@
           const winResult = onlineState.myColor === 'w' ? '1-0' : '0-1';
           concludeGame('completed', winResult, 'Resignation', `🏆 ${payload.payload.resignedBy} resigned. You won!`);
         })
-        .on('broadcast', { event: 'draw-offer' }, () => {
+        .on('broadcast', { event: 'draw-offer' }, payload => {
           if (onlineState.matchConcluded) return;
-          if (confirm("Opponent offered a draw. Do you accept?")) {
-            onlineState.matchChannel.send({ type: 'broadcast', event: 'draw-accepted', payload: {} });
-            concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Match drawn by mutual agreement.');
-          } else {
-            onlineState.matchChannel.send({ type: 'broadcast', event: 'draw-declined', payload: {} });
-          }
+          showIncomingDrawOffer(payload && payload.payload ? payload.payload.fromName : '');
         })
         .on('broadcast', { event: 'draw-accepted' }, () => {
+          dismissIncomingDrawOffer();
           concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Draw offer accepted.');
         })
         .on('broadcast', { event: 'draw-declined' }, () => {
@@ -1684,6 +1696,7 @@
     async function concludeGame(status, result, reason, message) {
       if (onlineState.matchConcluded) return;
       onlineState.matchConcluded = true;
+      dismissIncomingDrawOffer();
       clearInterval(onlineState.clockInterval);
       clearInterval(onlineState.abortInterval);
       updateDrawOfferButton();
@@ -1789,10 +1802,13 @@
       onlineState.drawOfferPending = true;
       updateDrawOfferButton();
       try {
+        const senderName = currentStudent
+          ? (`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student')
+          : 'Player';
         const sendStatus = await onlineState.matchChannel.send({
           type: 'broadcast',
           event: 'draw-offer',
-          payload: { matchId: onlineState.activeMatchId, fromName: currentStudent ? currentStudent.f_name : 'Player' }
+          payload: { matchId: onlineState.activeMatchId, fromName: senderName }
         });
         if (sendStatus !== 'ok') {
           showToast('Draw offer could not be sent. Please try again.', 'error');
@@ -1813,6 +1829,7 @@
       clearInterval(onlineState.clockInterval);
       clearInterval(onlineState.abortInterval);
       dismissGenericPopup();
+      dismissIncomingDrawOffer();
       broadcastPresenceStatus('Available');
 
       if (onlineState.matchChannel) {
@@ -2450,6 +2467,32 @@
       $('#board-popup-overlay').addClass('hidden').css('display', 'none');
     }
 
+    function showIncomingDrawOffer(fromName) {
+      onlineState.incomingDrawOffer = true;
+      $('#draw-offer-from-text').text(`${fromName || 'Your opponent'} offered a draw.`);
+      $('#draw-offer-modal').removeClass('hidden').css('display', 'flex');
+    }
+
+    function dismissIncomingDrawOffer() {
+      onlineState.incomingDrawOffer = false;
+      $('#draw-offer-modal').addClass('hidden').css('display', 'none');
+    }
+
+    function respondToDrawOffer(accept) {
+      if (!onlineState.incomingDrawOffer || onlineState.matchConcluded) return;
+      dismissIncomingDrawOffer();
+      if (onlineState.matchChannel) {
+        onlineState.matchChannel.send({
+          type: 'broadcast',
+          event: accept ? 'draw-accepted' : 'draw-declined',
+          payload: {}
+        });
+      }
+      if (accept) {
+        concludeGame('completed', '1/2-1/2', 'Draw by agreement', '🤝 Match drawn by mutual agreement.');
+      }
+    }
+
     $(document).ready(() => {
       lucide.createIcons();
 
@@ -2481,6 +2524,9 @@
         $('#online-invite-modal').addClass('hidden').css('display', 'none');
         onlineState.incomingInvite = null;
       });
+
+      $('#accept-draw-offer-btn').on('click', () => respondToDrawOffer(true));
+      $('#reject-draw-offer-btn').on('click', () => respondToDrawOffer(false));
 
       $(window).on('resize', () => {
         drawAdvantageGraph();
