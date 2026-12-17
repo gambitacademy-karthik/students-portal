@@ -254,7 +254,7 @@
             <div id="engine-clock-box" class="bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between transition">
               <div>
                 <div class="text-[10px] font-bold uppercase text-slate-400">Engine Clock</div>
-                <div class="text-[10px] font-mono text-indigo-400">Stockfish</div>
+                <div class="text-[10px] font-mono text-indigo-400">Academy Bot</div>
               </div>
               <div id="engine-clock-display" class="font-mono text-xl sm:text-2xl font-black text-slate-200 tabular-nums">05:00</div>
             </div>
@@ -269,7 +269,7 @@
           </div>
           <div class="flex items-center gap-2">
             <span id="eval-score" class="font-mono text-xs font-bold text-amber-400 bg-slate-950 border border-slate-800 px-2 py-0.5 rounded-lg">+0.0</span>
-            <span class="text-[10px] text-slate-400 font-mono">Stockfish Max</span>
+            <span class="text-[10px] text-slate-400 font-mono">Engine Max</span>
           </div>
         </div>
 
@@ -1105,7 +1105,7 @@
 
       if (!categories.length) {
         catListEl.append('<div class="p-6 text-slate-500 text-xs text-center">No categories created yet.</div>');
-        $('#positions-feed-container').html('<div class="p-12 text-center text-slate-500 text-sm">No practice positions uploaded in Supabase yet.</div>');
+        $('#positions-feed-container').html('<div class="p-12 text-center text-slate-500 text-sm">No practice positions are available yet.</div>');
         return;
       }
 

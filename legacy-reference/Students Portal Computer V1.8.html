@@ -148,7 +148,7 @@
         <button onclick="navTo('hub')" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Student Portal
         </button>
-        <span id="engine-status-badge" class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-mono font-bold">⚡ Stockfish 10 Ready</span>
+        <span id="engine-status-badge" class="px-2.5 py-1 bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 rounded-lg text-xs font-mono font-bold">⚡ Engine Ready</span>
         <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
       </div>
     </div>
@@ -608,11 +608,11 @@
       { name: "Thomas", rating: 800, emoji: "🐢", desc: "Steady Turtle: Solid pawns & early castling" },
       { name: "Gaston", rating: 900, emoji: "🦉", desc: "Wise Owl: Spots 1-ply tactics & simple forks" },
       { name: "Aquila", rating: 1000, emoji: "🦌", desc: "Swift Deer: Accurate center control & activity" },
-      { name: "Valiant", rating: 1200, emoji: "🦅", desc: "Proud Eagle: Stockfish Skill 10 engine" },
+      { name: "Valiant", rating: 1200, emoji: "🦅", desc: "Proud Eagle: Strong club-level tactical engine" },
       { name: "Hoppy", rating: 1400, emoji: "🦘", desc: "Sharp Kangaroo: Tactical combinations & skewers" },
       { name: "Oxlade", rating: 1600, emoji: "🐂", desc: "Strong Bull: Positional play & pawn structure" },
-      { name: "Tigre", rating: 1800, emoji: "🐅", desc: "Fierce Tiger: Stockfish Skill 17 master vision" },
-      { name: "Jumbo", rating: 2000, emoji: "🐘", desc: "Grandmaster Elephant: Stockfish Engine >2000 Elo" }
+      { name: "Tigre", rating: 1800, emoji: "🐅", desc: "Fierce Tiger: Advanced tactical engine with master-level vision" },
+      { name: "Jumbo", rating: 2000, emoji: "🐘", desc: "Grandmaster Elephant: Elite engine above 2000 Elo" }
     ];
 
     const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
@@ -637,7 +637,7 @@
             const msg = typeof e.data === 'string' ? e.data : '';
             if (msg === 'uciok' || msg === 'readyok') {
               this.isStockfishReady = true;
-              $('#engine-status-badge').text('⚡ Stockfish 10 Active');
+              $('#engine-status-badge').text('⚡ Engine Active');
             }
             if (msg.includes('score cp') || msg.includes('score mate')) this.parseEval(msg);
             if (msg.startsWith('bestmove')) {
