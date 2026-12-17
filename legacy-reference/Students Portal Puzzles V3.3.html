@@ -373,8 +373,17 @@
       isTransitioning: false,
       playerColor: 'w',
       isWaitingForOpponent: false,
-      variationPopupTimer: null
+      variationPopupTimer: null,
+      puzzleCacheNeedsRefresh: false
     };
+
+    const PUZZLE_CACHE_FRESH_MS = 30 * 60 * 1000;
+    const PUZZLE_CACHE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+    const TRUSTED_SAN_TOKEN_RE = /^(?:O-O(?:-O)?|[KQRBN](?:[a-h]|[1-8])?x?[a-h][1-8]|[a-h](?:x[a-h])?[1-8](?:=[QRBN])?)[+#]?$/;
+
+    function isTrustedSanToken(token) {
+      return TRUSTED_SAN_TOKEN_RE.test(token);
+    }
 
     function showToast(msg, type = 'info') {
       const bg = type === 'error' ? 'bg-rose-600' : (type === 'success' ? 'bg-emerald-600' : 'bg-indigo-600');
@@ -466,6 +475,16 @@
       return validated;
     }
 
+    function getLinePositionFens(fen, lineMoves) {
+      const c = new Chess(fen);
+      const positions = [c.fen()];
+      for (const move of lineMoves) {
+        if (!c.move(move, { sloppy: true })) break;
+        positions.push(c.fen());
+      }
+      return positions;
+    }
+
     function parsePgnToLines(fen, pgnBody) {
       if (!pgnBody) return [];
       const cleanTokens = (str) => {
@@ -517,6 +536,9 @@
 
       const mainText = extractLevel(cleanBody);
       const rawMainTokens = cleanTokens(mainText);
+      if (rawVariations.length === 0 && rawMainTokens.length > 0 && rawMainTokens.every(isTrustedSanToken)) {
+        return [rawMainTokens];
+      }
       const validatedMain = validateLineWithFen(fen, rawMainTokens);
       const mainLine = validatedMain.length > 0 ? validatedMain : rawMainTokens;
 
@@ -535,12 +557,12 @@
           bestValidLine = fullDirectTest;
         } else {
           for (const baseLine of allLines) {
-            for (let k = baseLine.length - 1; k >= 0; k--) {
-              const prefix = baseLine.slice(0, k);
-              const candidate = prefix.concat(varTokens);
-              const validCandidate = validateLineWithFen(fen, candidate);
-              if (validCandidate.length === candidate.length) {
-                bestValidLine = validCandidate;
+            const prefixFens = getLinePositionFens(fen, baseLine);
+            const maxPrefixLen = Math.min(baseLine.length - 1, prefixFens.length - 1);
+            for (let k = maxPrefixLen; k >= 1; k--) {
+              const validVariation = validateLineWithFen(prefixFens[k], varTokens);
+              if (validVariation.length === varTokens.length) {
+                bestValidLine = baseLine.slice(0, k).concat(validVariation);
                 break;
               }
             }
@@ -765,15 +787,15 @@
       });
     }
 
-    function scheduleLivePuzzlesRefresh() {
+    function scheduleLivePuzzlesRefresh(notify = true) {
       if (state.puzzlesRefreshTimer) clearTimeout(state.puzzlesRefreshTimer);
       state.puzzlesRefreshTimer = setTimeout(async () => {
         state.puzzlesRefreshTimer = null;
-        await refreshPuzzlesRealtime();
+        await refreshPuzzlesRealtime(notify);
       }, 350);
     }
 
-    async function refreshPuzzlesRealtime() {
+    async function refreshPuzzlesRealtime(notify = true) {
       let puzzles;
       try {
         puzzles = await loadPuzzlesFromSupabase(true);
@@ -798,7 +820,7 @@
       } else {
         renderDaysList();
       }
-      showToast('🔄 Puzzles synced in real time from cloud!', 'info');
+      if (notify) showToast('🔄 Puzzles synced in real time from cloud!', 'info');
     }
 
     function updateStatsUI() {
@@ -827,7 +849,16 @@
         request.onsuccess = () => {
           const cached = request.result;
           database.close();
-          resolve(cached && Date.now() - cached.savedAt < 5 * 60 * 1000 && Array.isArray(cached.puzzles) ? cached.puzzles : null);
+          const age = cached && typeof cached.savedAt === 'number' ? Date.now() - cached.savedAt : Infinity;
+          if (cached && Array.isArray(cached.puzzles) && cached.puzzles.length > 0 && age >= 0 && age < PUZZLE_CACHE_MAX_AGE_MS) {
+            resolve({
+              puzzles: cached.puzzles,
+              savedAt: cached.savedAt,
+              needsRefresh: age > PUZZLE_CACHE_FRESH_MS
+            });
+          } else {
+            resolve(null);
+          }
         };
         request.onerror = () => {
           const error = request.error;
@@ -861,10 +892,14 @@
     }
 
     async function loadPuzzlesFromSupabase(forceRefresh = false) {
+      state.puzzleCacheNeedsRefresh = false;
       if (!forceRefresh) {
         try {
-          const cachedPuzzles = await readPuzzleCache();
-          if (cachedPuzzles) return cachedPuzzles;
+          const cached = await readPuzzleCache();
+          if (cached) {
+            state.puzzleCacheNeedsRefresh = cached.needsRefresh;
+            return cached.puzzles;
+          }
         } catch (error) {
           console.warn('Unable to read the puzzle cache; loading puzzles from the server.', error);
         }
@@ -873,22 +908,28 @@
       if (!supabaseClient) throw new Error('The puzzle service is unavailable.');
 
       const PAGE_SIZE = 1000;
-      const { count, error: countError } = await supabaseClient
-          .from('puzzles')
-          .select('id', { count: 'exact', head: true });
-      if (countError) throw countError;
-      if (!Number.isInteger(count) || count < 0) throw new Error('Unable to determine the number of curriculum puzzles.');
-      const pageOffsets = Array.from({ length: Math.ceil(count / PAGE_SIZE) }, (_, index) => index * PAGE_SIZE);
-      const pages = await Promise.all(pageOffsets.map(async from => {
-        const { data: rows, error } = await supabaseClient
-          .from('puzzles')
-          .select('id, title, pgn_text, created_at')
-          .range(from, from + PAGE_SIZE - 1)
-          .order('created_at', { ascending: true });
-        if (error) throw error;
-        return rows || [];
-      }));
-      const allRows = pages.flat();
+      const firstPage = await supabaseClient
+        .from('puzzles')
+        .select('id, title, pgn_text, created_at', { count: 'exact' })
+        .range(0, PAGE_SIZE - 1)
+        .order('created_at', { ascending: true });
+      if (firstPage.error) throw firstPage.error;
+      const allRows = [...(firstPage.data || [])];
+      const totalCount = Number.isInteger(firstPage.count) ? firstPage.count : allRows.length;
+      if (totalCount > allRows.length) {
+        const pageOffsets = [];
+        for (let from = allRows.length; from < totalCount; from += PAGE_SIZE) pageOffsets.push(from);
+        const pages = await Promise.all(pageOffsets.map(async from => {
+          const { data: rows, error } = await supabaseClient
+            .from('puzzles')
+            .select('id, title, pgn_text, created_at')
+            .range(from, from + PAGE_SIZE - 1)
+            .order('created_at', { ascending: true });
+          if (error) throw error;
+          return rows || [];
+        }));
+        pages.forEach(rows => allRows.push(...rows));
+      }
 
       // Check for curriculum topic ordering saved by Coach Portal
       let topicOrderRow = allRows.find(r => (r.title || '').trim() === 'CURRICULUM_TOPIC_ORDER' || (r.title || '').trim() === '__TOPIC_ORDER__');
@@ -963,6 +1004,10 @@
       await syncStudentData(true);
       subscribeToStudentActivity();
       subscribeToCloudPuzzles();
+      if (state.puzzleCacheNeedsRefresh) {
+        state.puzzleCacheNeedsRefresh = false;
+        scheduleLivePuzzlesRefresh(false);
+      }
     }
 
     function autoResumeProgress() {
