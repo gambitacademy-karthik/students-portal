@@ -49,17 +49,6 @@
     .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
     .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
 
-    .square-55d63, .piece-417db {
-      cursor: pointer !important;
-      touch-action: manipulation;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
-    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
-    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-engine-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
-
     .board-coord-container {
       position: relative;
       padding: 12px 12px 18px 18px;
@@ -1051,9 +1040,8 @@
             state.board.position(state.game.fen(), true);
             recordMoveInList(move.san);
             state.lastEngineMove = { from, to };
-            removeHighlights();
-            highlightSquare(from, 'highlight-engine-move');
-            highlightSquare(to, 'highlight-engine-move');
+            state.board.clearHighlights();
+            state.board.setBaseHighlights('highlight-engine-move', [from, to]);
             checkGameEndConditions();
           }
         }
@@ -1182,11 +1170,14 @@
         `);
 
         setTimeout(() => {
-          Chessboard(`mini-board-${idx}`, {
+          if (!document.getElementById(`mini-board-${idx}`)) return;
+          AcademyBoard.mount(`mini-board-${idx}`, {
             position: pos.fen,
             showNotation: false,
             draggable: false,
-            pieceTheme: PIECE_THEME
+            pieceTheme: PIECE_THEME,
+            interactive: false,
+            autoResize: false
           });
         }, 60);
       });
@@ -1277,8 +1268,8 @@
       stopAllClocks();
       cancelPendingEngine();
       dismissPopup();
-      state.pendingPromotion = null;
-      $('#promotion-modal').addClass('hidden').css('display', 'none');
+      if (state.board) state.board.cancelPromotion();
+      else $('#promotion-modal').addClass('hidden').css('display', 'none');
       state.lastEngineMove = null;
       state.challengeEnded = false;
       state.lastRoundWon = false;
@@ -1317,44 +1308,16 @@
       const sideToMove = state.game.turn() === 'w' ? 'white' : 'black';
       state.playerColor = sideToMove;
 
-      updateCoordinates(state.playerColor);
-
       if (!state.board) {
-        state.board = Chessboard('practice-board', {
+        state.board = AcademyBoard.mount('practice-board', {
           position: fenToPlay,
           orientation: state.playerColor,
-          draggable: true,
-          showNotation: false,
           pieceTheme: PIECE_THEME,
-          onDragStart: (source, piece) => {
-            if (!isPlayerTurn()) return false;
-            if ((state.game.turn() === 'w' && piece.search(/^b/) !== -1) || (state.game.turn() === 'b' && piece.search(/^w/) !== -1)) {
-              return false;
-            }
-          },
-          onDrop: (source, target) => {
-            state.lastTapHandledTime = Date.now();
-            state.lastTapWasTouch = false;
-
-            if (source === target || target === 'offboard') {
-              handleSquareTap(source);
-              return 'snapback';
-            }
-
-            if (isPromotionMove(source, target)) {
-              state.pendingPromotion = { source, target };
-              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-              return 'snapback';
-            }
-
-            clearSelection();
-            return handlePlayerMove(source, target, null);
-          },
-          onSnapEnd: () => {
-            if (state.board) state.board.position(state.game.fen(), false);
-            reapplyHighlights();
-          },
-          onSnapbackEnd: () => reapplyHighlights()
+          game: () => state.game,
+          canInteract: () => isPlayerTurn(),
+          onMove: (from, to, promo) => handlePlayerMove(from, to, promo),
+          coordinates: { rank: '#rank-labels', file: '#file-labels' },
+          promotionModal: '#promotion-modal'
         });
       } else {
         state.board.orientation(state.playerColor);
@@ -1384,47 +1347,8 @@
       return turnColor === state.playerColor;
     }
 
-    function isPromotionMove(source, target) {
-      const piece = state.game.get(source);
-      if (!piece || piece.type !== 'p') return false;
-      const moves = state.game.moves({ square: source, verbose: true });
-      return moves.some(m => m.to === target && (m.flags.includes('p') || m.flags.includes('cp')));
-    }
-
-    function handleSquareTap(sq) {
-      if (!isPlayerTurn()) return;
-      const piece = state.game.get(sq);
-
-      if (!state.selectedSquare) {
-        if (piece && piece.color === state.game.turn()) selectSquare(sq);
-        return;
-      }
-      if (state.selectedSquare === sq) { clearSelection(); return; }
-      if (piece && piece.color === state.game.turn()) { selectSquare(sq); return; }
-
-      const moves = state.game.moves({ square: state.selectedSquare, verbose: true });
-      const targetMove = moves.find(m => m.to === sq);
-
-      if (targetMove) {
-        const src = state.selectedSquare;
-        clearSelection();
-
-        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
-          state.pendingPromotion = { source: src, target: sq };
-          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-        } else {
-          handlePlayerMove(src, sq, null);
-        }
-      } else {
-        clearSelection();
-      }
-    }
-
     function cancelPromotion() {
-      state.pendingPromotion = null;
-      $('#promotion-modal').addClass('hidden').css('display', 'none');
-      if (state.board) state.board.position(state.game.fen(), false);
-      reapplyHighlights();
+      if (state.board) state.board.cancelPromotion();
     }
 
     function handlePlayerMove(from, to, promo = null) {
@@ -1601,97 +1525,25 @@
 
     function flipBoard() {
       if (!state.board) return;
-      const newOrientation = state.board.flip();
+      state.board.flip();
       clearSelection();
-      updateCoordinates(newOrientation || state.board.orientation());
       reapplyHighlights();
     }
 
-    function updateCoordinates(orient) {
-      if (orient === 'black') {
-        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
-        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
-      } else {
-        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
-        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
-      }
-    }
-
     function removeHighlights() {
-      $('#practice-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-engine-move');
-    }
-
-    function removeSelectionHighlights() {
-      $('#practice-board .square-55d63').removeClass('highlight-selected highlight-hint');
-    }
-
-    function highlightSquare(sq, cls) {
-      $(`#practice-board .square-${sq}`).addClass(cls);
+      if (state.board) state.board.clearHighlights();
     }
 
     function reapplyHighlights() {
-      if (state.lastEngineMove) {
-        highlightSquare(state.lastEngineMove.from, 'highlight-engine-move');
-        highlightSquare(state.lastEngineMove.to, 'highlight-engine-move');
-      }
-      if (!state.selectedSquare) return;
-      highlightSquare(state.selectedSquare, 'highlight-selected');
-      const moves = state.game.moves({ square: state.selectedSquare, verbose: true });
-      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
-    }
-
-    function selectSquare(sq) {
-      removeSelectionHighlights();
-      state.selectedSquare = sq;
-      highlightSquare(sq, 'highlight-selected');
-      const moves = state.game.moves({ square: sq, verbose: true });
-      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+      if (state.board) state.board.reapplyHighlights();
     }
 
     function clearSelection() {
-      state.selectedSquare = null;
-      removeSelectionHighlights();
-      if (state.lastEngineMove) {
-        highlightSquare(state.lastEngineMove.from, 'highlight-engine-move');
-        highlightSquare(state.lastEngineMove.to, 'highlight-engine-move');
-      }
+      if (state.board) state.board.clearSelection();
     }
 
     $(document).ready(() => {
       lucide.createIcons();
-
-      // Piece image fallback handler for Practice Board & Mini-Boards
-      $('#practice-board, #positions-feed-container').on('error', 'img', function() {
-        const src = $(this).attr('src');
-        if (src && !$(this).data('fallback-tried')) {
-          $(this).data('fallback-tried', true);
-          const piece = src.substring(src.lastIndexOf('/') + 1);
-          $(this).attr('src', 'https://raw.githubusercontent.com/oakmac/chessboardjs/master/website/img/chesspieces/wikipedia/' + piece);
-        }
-      });
-
-      // Responsive ResizeObserver for Wix iFrames & Mobile viewports
-      if (window.ResizeObserver) {
-        const boardEl = document.getElementById('practice-board');
-        if (boardEl) {
-          const ro = new ResizeObserver(() => {
-            if (state.board) {
-              state.board.resize();
-              reapplyHighlights();
-            }
-          });
-          ro.observe(boardEl);
-        }
-      }
-
-      $(window).on('resize orientationchange', () => {
-        setTimeout(() => {
-          if (state.board) {
-            state.board.resize();
-            reapplyHighlights();
-          }
-        }, 150);
-      });
 
       if (!currentStudent || !currentStudent.id) {
         $('#auth-gate-modal').removeClass('hidden').css('display', 'flex');
@@ -1701,53 +1553,6 @@
       } else {
         initAuthenticatedPracticePortal();
       }
-
-      $('.promo-choice-btn').on('click', function() {
-        const piece = $(this).attr('data-piece');
-        $('#promotion-modal').addClass('hidden').css('display', 'none');
-        if (state.pendingPromotion) {
-          const { source, target } = state.pendingPromotion;
-          state.pendingPromotion = null;
-          handlePlayerMove(source, target, piece);
-          if (state.board) state.board.position(state.game.fen(), false);
-        }
-      });
-
-      // Touch + Click-to-Move handlers (identical to Puzzles V3.3)
-      let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
-
-      $('#practice-board').on('touchstart', function(e) {
-        const t = e.originalEvent.touches[0];
-        touchStartX = t.clientX; touchStartY = t.clientY; touchStartTime = Date.now();
-      });
-
-      $('#practice-board').on('touchend', function(e) {
-        const t = e.originalEvent.changedTouches[0];
-        const dist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY);
-        const duration = Date.now() - touchStartTime;
-
-        if (dist < 12 && duration < 400) {
-          const el = document.elementFromPoint(t.clientX, t.clientY);
-          if (!el) return;
-          const sqEl = $(el).closest('.square-55d63');
-          if (sqEl.length) {
-            const sq = sqEl.attr('data-square');
-            if (sq) {
-              state.lastTapHandledTime = Date.now();
-              state.lastTapWasTouch = true;
-              handleSquareTap(sq);
-            }
-          }
-        }
-      });
-
-      $('#practice-board').on('click', '.square-55d63', function(e) {
-        const elapsed = Date.now() - (state.lastTapHandledTime || 0);
-        if (state.lastTapWasTouch && elapsed < 450) return;
-        if (!state.lastTapWasTouch && elapsed < 80) return;
-        const sq = $(this).attr('data-square') || $(e.target).closest('.square-55d63').attr('data-square');
-        if (sq) handleSquareTap(sq);
-      });
     });
   </script>
 </body>

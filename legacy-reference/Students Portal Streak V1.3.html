@@ -49,16 +49,6 @@
     .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
     .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
 
-    .square-55d63, .piece-417db {
-      cursor: pointer !important;
-      touch-action: manipulation;
-      user-select: none;
-    }
-
-    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
-    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-engine-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
-
     .board-coord-container {
       position: relative; padding: 18px 18px 24px 24px; background-color: #0f172a; border-radius: 1.5rem;
       border: 1px solid rgba(255, 255, 255, 0.1); box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
@@ -752,38 +742,19 @@
       $('#turn-indicator').text(turn === 'w' ? 'White to Move' : 'Black to Move');
       $('#turn-dot').css('background-color', turn === 'w' ? '#ffffff' : '#1e293b');
 
-      updateCoordinates(orientation);
-
       if (!streakState.board) {
-        streakState.board = Chessboard('board', {
+        streakState.board = AcademyBoard.mount('board', {
           position: p.fen,
           orientation: orientation,
-          draggable: true,
-          showNotation: false,
           pieceTheme: PIECE_THEME,
-          onDragStart: (source, piece) => {
-            if (!streakState.isRunActive || streakState.game.game_over() || streakState.moveIndex >= streakState.solutionMoves.length) return false;
-            if ((streakState.game.turn() === 'w' && piece.search(/^b/) !== -1) || (streakState.game.turn() === 'b' && piece.search(/^w/) !== -1)) return false;
-          },
-          onDrop: (source, target) => {
-            streakState.lastTapHandledTime = Date.now();
-            if (source === target || target === 'offboard') {
-              handleSquareTap(source);
-              return 'snapback';
-            }
-            if (isPromotionMove(source, target)) {
-              streakState.pendingPromotion = { source, target };
-              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-              return 'snapback';
-            }
-            clearSelection();
-            return handleStudentMove(source, target, null);
-          },
-          onSnapEnd: () => {
-            if (streakState.board) streakState.board.position(streakState.game.fen(), false);
-            reapplyHighlights();
-          },
-          onSnapbackEnd: () => reapplyHighlights()
+          game: () => streakState.game,
+          canInteract: () => streakState.isRunActive
+            && !streakState.game.game_over()
+            && streakState.moveIndex < streakState.solutionMoves.length,
+          onMove: (from, to, promo) => handleStudentMove(from, to, promo),
+          coordinates: { rank: '#rank-labels', file: '#file-labels' },
+          selectionHighlightClasses: ['highlight-selected', 'highlight-hint', 'highlight-piece-hint', 'highlight-engine-move'],
+          promotionModal: '#promotion-modal'
         });
       } else {
         streakState.board.orientation(orientation);
@@ -793,91 +764,26 @@
       setTimeout(() => { if (streakState.board) streakState.board.resize(); }, 120);
     }
 
-    function updateCoordinates(orientation) {
-      if (orientation === 'black') {
-        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
-        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
-      } else {
-        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
-        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
-      }
-    }
-
     function flipBoard() {
       if (!streakState.board) return;
-      const newOrientation = streakState.board.flip();
+      streakState.board.flip();
       clearSelection();
-      updateCoordinates(newOrientation || streakState.board.orientation());
-    }
-
-    function removeHighlights() {
-      $('#board .square-55d63').removeClass('highlight-selected highlight-hint highlight-piece-hint highlight-engine-move');
     }
 
     function highlightSquare(sq, cls) {
-      $(`#board .square-${sq}`).addClass(cls);
+      if (streakState.board) streakState.board.highlightSquare(sq, cls);
     }
 
     function reapplyHighlights() {
-      if (!streakState.selectedSquare) return;
-      highlightSquare(streakState.selectedSquare, 'highlight-selected');
-      const moves = streakState.game.moves({ square: streakState.selectedSquare, verbose: true });
-      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
-    }
-
-    function selectSquare(sq) {
-      removeHighlights();
-      streakState.selectedSquare = sq;
-      highlightSquare(sq, 'highlight-selected');
-      const moves = streakState.game.moves({ square: sq, verbose: true });
-      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
+      if (streakState.board) streakState.board.reapplyHighlights();
     }
 
     function clearSelection() {
-      streakState.selectedSquare = null;
-      removeHighlights();
-    }
-
-    function isPromotionMove(source, target) {
-      const piece = streakState.game.get(source);
-      if (!piece || piece.type !== 'p') return false;
-      return streakState.game.moves({ square: source, verbose: true }).some(m => m.to === target && (m.flags.includes('p') || m.flags.includes('cp')));
-    }
-
-    function handleSquareTap(sq) {
-      if (!streakState.isRunActive || streakState.game.game_over() || streakState.moveIndex >= streakState.solutionMoves.length) return;
-      const piece = streakState.game.get(sq);
-
-      if (!streakState.selectedSquare) {
-        if (piece && piece.color === streakState.game.turn()) selectSquare(sq);
-        return;
-      }
-      if (streakState.selectedSquare === sq) { clearSelection(); return; }
-      if (piece && piece.color === streakState.game.turn()) { selectSquare(sq); return; }
-
-      const moves = streakState.game.moves({ square: streakState.selectedSquare, verbose: true });
-      const targetMove = moves.find(m => m.to === sq);
-
-      if (targetMove) {
-        const src = streakState.selectedSquare;
-        clearSelection();
-
-        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
-          streakState.pendingPromotion = { source: src, target: sq };
-          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-        } else {
-          handleStudentMove(src, sq, null);
-        }
-      } else {
-        clearSelection();
-      }
+      if (streakState.board) streakState.board.clearSelection();
     }
 
     function cancelPromotion() {
-      streakState.pendingPromotion = null;
-      $('#promotion-modal').addClass('hidden').css('display', 'none');
-      if (streakState.board) streakState.board.position(streakState.game.fen(), false);
-      reapplyHighlights();
+      if (streakState.board) streakState.board.cancelPromotion();
     }
 
     function compareMoveWithExpected(playedMove, expectedMoveStr) {
@@ -1044,63 +950,6 @@
     // 6. DOM INITIALIZATION
     $(document).ready(async () => {
       lucide.createIcons();
-
-      $('#board').on('error', 'img', function() {
-        const src = $(this).attr('src');
-        if (src && !$(this).data('fallback-tried')) {
-          $(this).data('fallback-tried', true);
-          const piece = src.substring(src.lastIndexOf('/') + 1);
-          $(this).attr('src', 'https://raw.githubusercontent.com/oakmac/chessboardjs/master/website/img/chesspieces/wikipedia/' + piece);
-        }
-      });
-
-      $(window).on('resize', () => {
-        if (streakState.board) streakState.board.resize();
-      });
-
-      $('.promo-choice-btn').on('click', function() {
-        const piece = $(this).attr('data-piece');
-        $('#promotion-modal').addClass('hidden').css('display', 'none');
-        if (streakState.pendingPromotion) {
-          const { source, target } = streakState.pendingPromotion;
-          streakState.pendingPromotion = null;
-          handleStudentMove(source, target, piece);
-          if (streakState.board) streakState.board.position(streakState.game.fen(), false);
-        }
-      });
-
-      let touchStartX = 0, touchStartY = 0, touchStartTime = 0;
-
-      $('#board').on('touchstart', function(e) {
-        const t = e.originalEvent.touches[0];
-        touchStartX = t.clientX; touchStartY = t.clientY; touchStartTime = Date.now();
-      });
-
-      $('#board').on('touchend', function(e) {
-        const t = e.originalEvent.changedTouches[0];
-        const dist = Math.hypot(t.clientX - touchStartX, t.clientY - touchStartY);
-        const duration = Date.now() - touchStartTime;
-
-        if (dist < 12 && duration < 400) {
-          const el = document.elementFromPoint(t.clientX, t.clientY);
-          if (!el) return;
-          const sqEl = $(el).closest('.square-55d63');
-          if (sqEl.length) {
-            const sq = sqEl.attr('data-square');
-            if (sq) {
-              streakState.lastTapHandledTime = Date.now();
-              handleSquareTap(sq);
-            }
-          }
-        }
-      });
-
-      $('#board').on('click', '.square-55d63', function(e) {
-        if (Date.now() - (streakState.lastTapHandledTime || 0) < 400) return;
-        const sq = $(this).attr('data-square') || $(e.target).closest('.square-55d63').attr('data-square');
-        if (sq) handleSquareTap(sq);
-      });
-
       initializeStreakPuzzlePool();
       startStreakRealtime();
       startNewStreakRun();

@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AcademyBoard — Shared Chess Board Kit Demo</title>
+  <link rel="preconnect" href="https://cdnjs.cloudflare.com" />
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <link rel="stylesheet" href="academy-board.css" />
+  <script src="academy-board.js"></script>
+  <style>
+    :root, html, body {
+      margin: 0;
+      min-height: 100vh;
+      background: #050811;
+      color: #f8fafc;
+      font-family: 'Outfit', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+    body { display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 28px 16px; box-sizing: border-box; }
+    h1 { margin: 0; font-size: 20px; letter-spacing: 0.02em; }
+    .subtitle { margin: -12px 0 0; color: #94a3b8; font-size: 13px; }
+    .layout { display: flex; flex-wrap: wrap; justify-content: center; gap: 24px; width: 100%; max-width: 920px; }
+    .board-coord-container {
+      position: relative;
+      width: 100%;
+      max-width: 520px;
+      padding: 16px 16px 26px 26px;
+      box-sizing: border-box;
+      background: #0f172a;
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 22px;
+      box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7);
+    }
+    #demo-board { width: 100% !important; aspect-ratio: 1 / 1; }
+    #demo-board .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+    #demo-board .white-1e1d7 { background-color: #e2e8f0 !important; }
+    #demo-board .black-3c85d { background-color: #475569 !important; }
+    .board-file-labels {
+      display: flex; justify-content: space-around; position: absolute;
+      bottom: 6px; left: 26px; right: 16px; color: #94a3b8; font-size: 13px; font-weight: 800;
+      font-family: monospace; text-transform: uppercase; pointer-events: none;
+    }
+    .board-rank-labels {
+      display: flex; flex-direction: column; justify-content: space-around; position: absolute;
+      top: 16px; bottom: 26px; left: 7px; width: 14px; color: #94a3b8; font-size: 13px;
+      font-weight: 800; font-family: monospace; text-align: center; pointer-events: none;
+    }
+    .panel {
+      flex: 1;
+      min-width: 240px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .status { padding: 12px 14px; border: 1px solid #1e293b; border-radius: 14px; background: #0f172a; font-size: 13px; font-weight: 700; color: #cbd5e1; }
+    .buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+    button {
+      padding: 10px 14px;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover { border-color: #f59e0b; color: #fbbf24; }
+    .moves {
+      flex: 1;
+      min-height: 160px;
+      max-height: 300px;
+      overflow-y: auto;
+      padding: 12px;
+      border: 1px solid #1e293b;
+      border-radius: 14px;
+      background: #0f172a;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 12px;
+      line-height: 1.8;
+    }
+    .moves span { display: inline-block; padding: 1px 6px; margin: 0 4px 4px 0; border: 1px solid #1e293b; border-radius: 6px; background: #020617; }
+  </style>
+</head>
+<body>
+  <h1>AcademyBoard — Shared Chess Board Kit</h1>
+  <p class="subtitle">Drag &amp; drop · click / tap to move · legal-move hints · coordinates · pawn promotion · flip</p>
+
+  <div class="layout">
+    <div class="board-coord-container">
+      <div id="demo-rank-labels" class="board-rank-labels"></div>
+      <div id="demo-board"></div>
+      <div id="demo-file-labels" class="board-file-labels"></div>
+    </div>
+
+    <div class="panel">
+      <div id="demo-status" class="status">White to move — drag a piece or tap a square.</div>
+      <div class="buttons">
+        <button type="button" id="demo-hint">💡 Hint (e4)</button>
+        <button type="button" id="demo-flip">🔄 Flip board</button>
+        <button type="button" id="demo-reset">↺ Reset</button>
+      </div>
+      <div id="demo-moves" class="moves"></div>
+    </div>
+  </div>
+
+  <script>
+    let game = new Chess();
+    let board = null;
+
+    function renderMoves() {
+      const history = game.history();
+      const html = history.map((san, index) => {
+        const prefix = index % 2 === 0 ? `${Math.floor(index / 2) + 1}. ` : '';
+        return `<span>${prefix}${san}</span>`;
+      }).join('');
+      $('#demo-moves').html(html || '<em style="color:#64748b">No moves yet.</em>');
+    }
+
+    function updateStatus() {
+      if (game.in_checkmate()) {
+        $('#demo-status').text(`Checkmate — ${game.turn() === 'w' ? 'Black' : 'White'} wins!`);
+      } else if (game.in_draw()) {
+        $('#demo-status').text('Draw!');
+      } else {
+        const side = game.turn() === 'w' ? 'White' : 'Black';
+        const check = game.in_check() ? ' (check!)' : '';
+        $('#demo-status').text(`${side} to move${check} — drag a piece or tap a square.`);
+      }
+    }
+
+    function mountBoard() {
+      board = AcademyBoard.mount('demo-board', {
+        position: game.fen(),
+        orientation: 'white',
+        game: () => game,
+        coordinates: { rank: '#demo-rank-labels', file: '#demo-file-labels' },
+        onMove: (from, to, promotion) => {
+          const move = game.move({ from, to, promotion: promotion || 'q' });
+          if (!move) return 'snapback';
+          renderMoves();
+          updateStatus();
+          updateHintBase();
+        },
+      });
+      updateHintBase();
+    }
+
+    function updateHintBase() {
+      if (!board) return;
+      // Show the last played move as a persistent base highlight.
+      const history = game.history({ verbose: true });
+      const last = history[history.length - 1];
+      if (last) board.setBaseHighlights('highlight-engine-move', [last.from, last.to]);
+      else board.clearBaseHighlights('highlight-engine-move');
+    }
+
+    mountBoard();
+    renderMoves();
+
+    $('#demo-flip').on('click', () => {
+      board.flip();
+      board.clearSelection();
+      updateStatus();
+    });
+
+    $('#demo-reset').on('click', () => {
+      game = new Chess();
+      board.cancelPromotion();
+      board.clearHighlights();
+      board.orientation('white');
+      board.position(game.fen(), false);
+      renderMoves();
+      updateStatus();
+    });
+
+    $('#demo-hint').on('click', () => {
+      // Example: highlight the e2 pawn in red as a piece hint, then select it.
+      board.clearSelection();
+      board.highlightSquare('e2', 'highlight-piece-hint');
+      board.selectSquare('e2');
+    });
+  </script>
+</body>
+</html>

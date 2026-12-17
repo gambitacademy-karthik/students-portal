@@ -48,16 +48,6 @@
     .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
     .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
 
-    .square-55d63, .piece-417db {
-      cursor: pointer !important;
-      touch-action: manipulation;
-      user-select: none;
-    }
-
-    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
-    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-last-move { background-color: rgba(245, 158, 11, 0.38) !important; }
-
     .board-coord-container {
       position: relative;
       padding: 14px 14px 24px 24px;
@@ -1251,12 +1241,14 @@
 
         setTimeout(() => {
           if (!$(`#mini-board-${idx}`).length) return;
-          Chessboard(`mini-board-${idx}`, {
+          AcademyBoard.mount(`mini-board-${idx}`, {
             position: previewFen,
             orientation: previewOrient,
             showNotation: false,
             draggable: false,
-            pieceTheme: PIECE_THEME
+            pieceTheme: PIECE_THEME,
+            interactive: false,
+            autoResize: false
           });
         }, 60);
       });
@@ -1401,33 +1393,18 @@
     }
 
     function initOrResetBoard() {
-      updateCoordinates(state.orientation);
       if (!state.board) {
-        state.board = Chessboard('opening-board', {
+        state.board = AcademyBoard.mount('opening-board', {
           position: state.treeRoot ? state.treeRoot.fen : START_FEN,
           orientation: state.orientation,
-          draggable: true,
-          showNotation: false,
           pieceTheme: PIECE_THEME,
-          onDragStart: (source, piece) => {
-            if (state.mode !== 'drill' || state.isDrillBusy) return false;
-            const chess = new Chess(state.currentNode.fen);
-            if (chess.turn() !== state.drillColor) return false;
-            if ((chess.turn() === 'w' && piece.startsWith('b')) || (chess.turn() === 'b' && piece.startsWith('w'))) return false;
-          },
-          onDrop: (source, target) => {
-            if (source === target) return 'snapback';
-            return handleDrillPlayerMove(source, target);
-          },
-          onSnapEnd: () => {
-            if (state.currentNode) state.board.position(state.currentNode.fen, false);
-          }
-        });
-
-        $('#opening-board').on('click', '.square-55d63', function() {
-          if (state.mode !== 'drill' || state.isDrillBusy) return;
-          const sq = $(this).attr('data-square');
-          if (sq) handleDrillSquareTap(sq);
+          game: () => new Chess(((state.currentNode || state.treeRoot) ? (state.currentNode || state.treeRoot).fen : START_FEN)),
+          canInteract: (game) => state.mode === 'drill' && !state.isDrillBusy && game.turn() === state.drillColor,
+          onMove: (from, to, promo) => handleDrillPlayerMove(from, to, promo),
+          coordinates: { rank: '#rank-labels', file: '#file-labels' },
+          reselectOnFailedMove: true,
+          promotionModal: '#promo-modal',
+          bindPromotionChoices: false
         });
       } else {
         state.board.orientation(state.orientation);
@@ -1540,10 +1517,12 @@
     }
 
     function highlightLastMoveSquares(node) {
-      $('#opening-board .square-55d63').removeClass('highlight-last-move highlight-selected highlight-hint');
+      if (!state.board) return;
+      state.board.clearSelection();
       if (node && node.from && node.to) {
-        $(`#opening-board .square-${node.from}`).addClass('highlight-last-move');
-        $(`#opening-board .square-${node.to}`).addClass('highlight-last-move');
+        state.board.setBaseHighlights('highlight-last-move', [node.from, node.to]);
+      } else {
+        state.board.clearBaseHighlights('highlight-last-move');
       }
     }
 
@@ -1560,17 +1539,6 @@
       if (!state.board) return;
       state.board.flip();
       state.orientation = state.board.orientation();
-      updateCoordinates(state.orientation);
-    }
-
-    function updateCoordinates(orient) {
-      if (orient === 'black') {
-        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
-        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
-      } else {
-        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
-        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
-      }
     }
 
     // =========================================================================
@@ -1687,7 +1655,6 @@
       state.drillColor = c;
       state.orientation = c === 'b' ? 'black' : 'white';
       if (state.board) state.board.orientation(state.orientation);
-      updateCoordinates(state.orientation);
       updateDrillColorButtons();
       restartDrill();
     }
@@ -1717,8 +1684,10 @@
 
     function restartDrill() {
       if (!state.treeRoot) return;
-      state.selectedSquare = null;
-      state.pendingPromotion = null;
+      if (state.board) {
+        state.board.cancelPromotion();
+        state.board.clearSelection();
+      }
       state.isDrillBusy = false;
       state.drillRevealedIds = new Set([state.treeRoot.id]);
       state.drillStreak = 0;
@@ -1736,75 +1705,16 @@
       }
     }
 
-    function handleDrillSquareTap(sq) {
-      const chess = new Chess(state.currentNode.fen);
-      if (chess.turn() !== state.drillColor) return;
-      const piece = chess.get(sq);
-
-      if (!state.selectedSquare) {
-        if (piece && piece.color === state.drillColor) {
-          state.selectedSquare = sq;
-          highlightLastMoveSquares(state.currentNode);
-          $(`#opening-board .square-${sq}`).addClass('highlight-selected');
-          chess.moves({ square: sq, verbose: true }).forEach(m => {
-            $(`#opening-board .square-${m.to}`).addClass('highlight-hint');
-          });
-        }
-        return;
-      }
-
-      if (state.selectedSquare === sq) {
-        state.selectedSquare = null;
-        highlightLastMoveSquares(state.currentNode);
-        return;
-      }
-
-      const src = state.selectedSquare;
-      state.selectedSquare = null;
-      const res = handleDrillPlayerMove(src, sq);
-      if (res === 'snapback') {
-        highlightLastMoveSquares(state.currentNode);
-        if (piece && piece.color === state.drillColor) {
-          state.selectedSquare = sq;
-          $(`#opening-board .square-${sq}`).addClass('highlight-selected');
-          chess.moves({ square: sq, verbose: true }).forEach(m => {
-            $(`#opening-board .square-${m.to}`).addClass('highlight-hint');
-          });
-        }
-      }
-    }
-
-    function isPromotionMove(chess, from, to) {
-      const piece = chess.get(from);
-      if (!piece || piece.type !== 'p') return false;
-      const targetRank = to[1];
-      if ((piece.color === 'w' && targetRank === '8') || (piece.color === 'b' && targetRank === '1')) {
-        return chess.moves({ square: from, verbose: true }).some(m => m.to === to && m.flags.includes('p'));
-      }
-      return false;
-    }
-
     function selectPromotionPiece(pieceChar) {
-      $('#promo-modal').addClass('hidden');
-      const p = state.pendingPromotion;
-      state.pendingPromotion = null;
-      if (p) executeDrillMove(p.from, p.to, pieceChar);
+      if (state.board) state.board.choosePromotion(pieceChar);
     }
 
     function cancelPromotion() {
-      $('#promo-modal').addClass('hidden');
-      state.pendingPromotion = null;
-      if (state.board && state.currentNode) state.board.position(state.currentNode.fen, false);
+      if (state.board) state.board.cancelPromotion();
     }
 
-    function handleDrillPlayerMove(from, to) {
-      const chess = new Chess(state.currentNode.fen);
-      if (isPromotionMove(chess, from, to)) {
-        state.pendingPromotion = { from, to };
-        $('#promo-modal').removeClass('hidden');
-        return 'snapback';
-      }
-      return executeDrillMove(from, to, 'q');
+    function handleDrillPlayerMove(from, to, promo) {
+      return executeDrillMove(from, to, promo || 'q');
     }
 
     function executeDrillMove(from, to, promo = 'q') {
@@ -1882,8 +1792,10 @@
       if (!state.currentNode || state.currentNode.children.length === 0) return;
       const target = state.currentNode.children[0];
       highlightLastMoveSquares(state.currentNode);
-      $(`#opening-board .square-${target.from}`).addClass('highlight-hint');
-      $(`#opening-board .square-${target.to}`).addClass('highlight-hint');
+      if (state.board) {
+        state.board.highlightSquare(target.from, 'highlight-hint');
+        state.board.highlightSquare(target.to, 'highlight-hint');
+      }
       $('#drill-feedback').attr('class', 'text-xs font-semibold text-amber-300 bg-amber-950/40 border border-amber-500/30 rounded-xl px-3 py-2')
         .text(`💡 Hint: Try ${target.san} (${target.from} → ${target.to})`);
     }
@@ -1900,10 +1812,6 @@
       } else {
         initAuthenticatedTrainingPortal();
       }
-
-      $(window).on('resize', () => {
-        if (state.board) state.board.resize();
-      });
 
       $(document).on('keydown', (e) => {
         if ($('#study-screen').hasClass('hidden') || state.mode !== 'study') return;

@@ -9,6 +9,8 @@ import puzzlesPage from '../../legacy-reference/Students Portal Puzzles V3.3.htm
 import studiesPage from '../../legacy-reference/Students Portal Studies V2.8.html?raw'
 import streakPage from '../../legacy-reference/Students Portal Streak V1.3.html?raw'
 import trainingsPage from '../../legacy-reference/Students Training Portal V1.3.html?raw'
+import boardKitCss from '../../shared/chess-board/academy-board.css?raw'
+import boardKitJs from '../../shared/chess-board/academy-board.js?raw'
 import { supabase } from './lib/supabase.js'
 import './index.css'
 import './App.css'
@@ -111,9 +113,6 @@ window.addEventListener('load', function () {
 
     var boardStyles = document.createElement('style');
     boardStyles.textContent = [
-      '.square-55d63.highlight-selected{background-color:rgba(59,130,246,.6)!important;box-shadow:inset 0 0 0 3px #3b82f6!important}',
-      '.square-55d63.highlight-hint{background-color:rgba(16,185,129,.5)!important;box-shadow:inset 0 0 0 3px #10b981!important}',
-      '.square-55d63.highlight-piece-hint{background-color:rgba(239,68,68,.75)!important;box-shadow:inset 0 0 0 3px #ef4444!important}',
       '#portal-board-sound-toggle{position:fixed;right:16px;bottom:16px;z-index:39;padding:9px 13px;border:1px solid #475569;border-radius:12px;background:#0f172a;color:#f8fafc;box-shadow:0 8px 24px rgba(0,0,0,.4);font:700 12px system-ui,sans-serif;cursor:pointer}',
       '#portal-board-sound-toggle:focus-visible{outline:2px solid #fbbf24;outline-offset:2px}'
     ].join('');
@@ -181,10 +180,23 @@ const supabaseSessionScript = `
 </script>
 `
 
+const boardKitScript = `<style data-academy-board-kit>${boardKitCss}</style>
+<script data-academy-board-kit>${boardKitJs.replace(/<\/script/gi, '<\\/script')}</script>
+`
+
+function injectBoardKit(html) {
+  if (html.includes('data-academy-board-kit')) return html
+  const headEnd = html.toLowerCase().indexOf('</head>')
+  if (headEnd === -1) return `${boardKitScript}${html}`
+  return `${html.slice(0, headEnd)}${boardKitScript}${html.slice(headEnd)}`
+}
+
 function preparePage(html) {
-  const withSessionStorage = html.replace(
-    /(<script\b[^>]*src=["'][^"']*supabase[^"']*["'][^>]*>\s*<\/script>)/i,
-    `$1${supabaseSessionScript}`,
+  const withSessionStorage = injectBoardKit(
+    html.replace(
+      /(<script\b[^>]*src=["'][^"']*supabase[^"']*["'][^>]*>\s*<\/script>)/i,
+      `$1${supabaseSessionScript}`,
+    ),
   )
   const bodyEnd = withSessionStorage.toLowerCase().lastIndexOf('</body>')
   if (bodyEnd === -1) return `${withSessionStorage}${integrationScript}`
@@ -361,6 +373,16 @@ function formatDob(value) {
   return digits
 }
 
+function LoginBackdrop() {
+  return (
+    <div
+      className="auth-backdrop"
+      aria-hidden="true"
+      style={{ backgroundImage: `url(${import.meta.env.BASE_URL}login-background.webp)` }}
+    />
+  )
+}
+
 function StudentLogin({ onAuthenticated }) {
   const { error: sessionError, login } = useAuth()
   const [phone, setPhone] = useState('')
@@ -393,61 +415,72 @@ function StudentLogin({ onAuthenticated }) {
 
   return (
     <main className="auth-screen">
-      <section className="auth-card" aria-labelledby="login-title">
-        <div className="auth-brand" aria-hidden="true">♟</div>
-        <p className="auth-eyebrow">Gambit Chess Academy</p>
-        <h1 id="login-title">Student Portal</h1>
-        <p className="auth-description">Sign in with the registered parent mobile and student date of birth.</p>
-        <form className="auth-form" onSubmit={handleFormSubmit}>
-          <label>
-            <span>Registered mobile</span>
-            <input
-              autoComplete="tel"
-              inputMode="numeric"
-              maxLength={10}
-              onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
-              pattern="[0-9]{10}"
-              required
-              type="tel"
-              value={phone}
+      <LoginBackdrop />
+      <div className="auth-content">
+        <section className="auth-card" aria-labelledby="login-title">
+          <div className="auth-card-head">
+            <img
+              className="auth-card-logo"
+              src={`${import.meta.env.BASE_URL}pwa-192x192.png`}
+              alt="Gambit Chess Academy"
             />
-          </label>
-          <label>
-            <span>Student date of birth</span>
-            <input
-              autoComplete="bday"
-              inputMode="numeric"
-              maxLength={10}
-              onChange={(event) => setDob(formatDob(event.target.value))}
-              placeholder="DD/MM/YYYY"
-              required
-              type="text"
-              value={dob}
-            />
-          </label>
-          {profiles.length > 0 && (
-            <fieldset className="profile-picker">
-              <legend>Select student</legend>
-              {profiles.map((profile) => (
-                <label className="profile-option" key={profile.id}>
-                  <input
-                    checked={selectedStudentId === profile.id}
-                    name="student-profile"
-                    onChange={() => setSelectedStudentId(profile.id)}
-                    type="radio"
-                    value={profile.id}
-                  />
-                  <span>{`${profile.f_name || ''} ${profile.l_name || ''}`.trim()}</span>
-                </label>
-              ))}
-            </fieldset>
-          )}
-          {error && <p className="auth-error" role="alert">{error}</p>}
-          <button className="auth-submit" disabled={submitting} type="submit">
-            {submitting ? 'Verifying…' : profiles.length > 0 ? 'Enter portal' : 'Verify & sign in'}
-          </button>
-        </form>
-      </section>
+            <p className="auth-eyebrow">Gambit Chess Academy</p>
+            <h1 id="login-title">Student Portal</h1>
+            <p className="auth-description">Sign in with the registered parent mobile and student date of birth.</p>
+          </div>
+          <form className="auth-form" onSubmit={handleFormSubmit}>
+            <label>
+              <span>Registered mobile</span>
+              <input
+                autoComplete="tel"
+                inputMode="numeric"
+                maxLength={10}
+                onChange={(event) => setPhone(event.target.value.replace(/\D/g, '').slice(0, 10))}
+                pattern="[0-9]{10}"
+                required
+                type="tel"
+                value={phone}
+              />
+            </label>
+            <label>
+              <span>Student date of birth</span>
+              <input
+                autoComplete="bday"
+                inputMode="numeric"
+                maxLength={10}
+                onChange={(event) => setDob(formatDob(event.target.value))}
+                placeholder="DD/MM/YYYY"
+                required
+                type="text"
+                value={dob}
+              />
+            </label>
+            {profiles.length > 0 && (
+              <fieldset className="profile-picker">
+                <legend>Select student</legend>
+                {profiles.map((profile) => (
+                  <label className="profile-option" key={profile.id}>
+                    <input
+                      checked={selectedStudentId === profile.id}
+                      name="student-profile"
+                      onChange={() => setSelectedStudentId(profile.id)}
+                      type="radio"
+                      value={profile.id}
+                    />
+                    <span>{`${profile.f_name || ''} ${profile.l_name || ''}`.trim()}</span>
+                  </label>
+                ))}
+              </fieldset>
+            )}
+            {error && <p className="auth-error" role="alert">{error}</p>}
+            <div className="auth-actions">
+              <button className="auth-submit" disabled={submitting} type="submit">
+                {submitting ? 'Verifying…' : profiles.length > 0 ? 'Enter portal' : 'Verify & sign in'}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
     </main>
   )
 }
@@ -720,6 +753,7 @@ function App() {
   if (loading) {
     return (
       <main className="auth-screen">
+        <LoginBackdrop />
         <p className="auth-loading" role="status">Checking your student session…</p>
       </main>
     )

@@ -45,18 +45,6 @@
     .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
     .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
 
-    .square-55d63, .piece-417db {
-      cursor: pointer !important;
-      touch-action: manipulation;
-      user-select: none;
-    }
-
-    .highlight-selected { background-color: rgba(59, 130, 246, 0.65) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
-    .highlight-hint { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-move { background-color: rgba(245, 158, 11, 0.45) !important; box-shadow: inset 0 0 0 3px #f59e0b !important; }
-    .highlight-best { background-color: rgba(16, 185, 129, 0.55) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-blunder { background-color: rgba(239, 68, 68, 0.6) !important; box-shadow: inset 0 0 0 3px #ef4444 !important; }
-
     .board-coord-container {
       position: relative;
       padding: 18px 18px 26px 26px;
@@ -1010,7 +998,7 @@
       computerState.activeMatchId = matchId;
       computerState.activeBot = botObj;
       computerState.playerColor = playerColor;
-      computerState.selectedSquare = null;
+      if (computerState.board) computerState.board.clearSelection();
       computerState.isThinking = false;
       computerState.game = new Chess();
 
@@ -1029,41 +1017,23 @@
       $('#comp-moves-body').empty();
       rebuildMovesTableFromGame();
       updateTurnStatusUI();
-      updateCoordinates(playerColor === 'w' ? 'white' : 'black');
 
       if (!computerState.board) {
-        computerState.board = Chessboard('comp-board', {
+        computerState.board = AcademyBoard.mount('comp-board', {
           position: computerState.game.fen(),
           orientation: playerColor === 'w' ? 'white' : 'black',
-          draggable: true,
-          showNotation: false,
           pieceTheme: PIECE_THEME,
-          onDragStart: (source, piece) => {
-            if (computerState.isThinking || computerState.game.game_over()) return false;
-            if (computerState.game.turn() !== computerState.playerColor) return false;
-            if (computerState.playerColor === 'w' && piece.search(/^b/) !== -1) return false;
-            if (computerState.playerColor === 'b' && piece.search(/^w/) !== -1) return false;
-          },
-          onDrop: (source, target) => {
-            computerState.lastInteractionTime = Date.now();
-            if (source === target || target === 'offboard') {
-              handleSquareClick(source);
-              return 'snapback';
-            }
-            const moves = computerState.game.moves({ square: source, verbose: true });
-            const targetMove = moves.find(m => m.to === target);
-            if (targetMove && (targetMove.flags.includes('p') || targetMove.flags.includes('cp'))) {
-              computerState.pendingPromotion = { source, target };
-              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-              return 'snapback';
-            }
-            clearHighlights();
-            const res = executePlayerMove(source, target, 'q');
+          game: () => computerState.game,
+          canInteract: () => !computerState.isThinking
+            && !computerState.game.game_over()
+            && computerState.game.turn() === computerState.playerColor,
+          onMove: (from, to, promo) => {
+            const res = executePlayerMove(from, to, promo || 'q');
             return res ? undefined : 'snapback';
           },
-          onSnapEnd: () => {
-            if (computerState.board) computerState.board.position(computerState.game.fen(), false);
-          }
+          coordinates: { rank: '#comp-rank-labels', file: '#comp-file-labels' },
+          selectionHighlightClasses: ['highlight-selected', 'highlight-hint', 'highlight-move'],
+          promotionModal: '#promotion-modal'
         });
       } else {
         computerState.board.orientation(playerColor === 'w' ? 'white' : 'black');
@@ -1231,8 +1201,10 @@
 
     function exitBotMatch() {
       dismissGenericPopup();
-      clearHighlights();
-      computerState.selectedSquare = null;
+      if (computerState.board) {
+        computerState.board.clearHighlights();
+        computerState.board.clearSelection();
+      }
       computerState.isThinking = false;
 
       if (computerState.botTimeout) {
@@ -1396,12 +1368,13 @@
         const isMeWhite = (g.white_id === sId);
 
         if (!reviewState.board) {
-          reviewState.board = Chessboard('review-board', {
+          reviewState.board = AcademyBoard.mount('review-board', {
             position: reviewState.game.fen(),
             orientation: isMeWhite ? 'white' : 'black',
             draggable: false,
-            showNotation: false,
-            pieceTheme: PIECE_THEME
+            pieceTheme: PIECE_THEME,
+            interactive: false,
+            coordinates: { rank: '#review-rank-labels', file: '#review-file-labels' }
           });
         } else {
           reviewState.board.orientation(isMeWhite ? 'white' : 'black');
@@ -1713,12 +1686,13 @@
 
       updateInspectionUI(targetIdx);
 
-      $('#review-board .square-55d63').removeClass('highlight-move highlight-blunder highlight-best');
+      reviewState.board.clearHighlights(['highlight-move', 'highlight-blunder', 'highlight-best']);
       if (targetIdx > 0) {
         const m = reviewState.movesList[targetIdx - 1];
         const pos = reviewState.positionsList[targetIdx];
         const highlightClass = pos.grade === 'blunder' ? 'highlight-blunder' : 'highlight-move';
-        $(`#review-board .square-${m.from}, #review-board .square-${m.to}`).addClass(highlightClass);
+        reviewState.board.highlightSquare(m.from, highlightClass);
+        reviewState.board.highlightSquare(m.to, highlightClass);
       }
     }
 
@@ -1825,58 +1799,7 @@
     }
 
     function clearHighlights() {
-      $('#comp-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-move');
-    }
-
-    function highlightSquare(sq, cls) {
-      $(`#comp-board .square-${sq}`).addClass(cls);
-    }
-
-    function selectSquare(sq) {
-      clearHighlights();
-      computerState.selectedSquare = sq;
-      highlightSquare(sq, 'highlight-selected');
-      const moves = computerState.game.moves({ square: sq, verbose: true });
-      moves.forEach(m => highlightSquare(m.to, 'highlight-hint'));
-    }
-
-    function handleSquareClick(sq) {
-      if (computerState.isThinking || computerState.game.game_over()) return;
-      if (computerState.game.turn() !== computerState.playerColor) return;
-      const piece = computerState.game.get(sq);
-
-      if (!computerState.selectedSquare) {
-        if (piece && piece.color === computerState.playerColor) selectSquare(sq);
-        return;
-      }
-      if (computerState.selectedSquare === sq) {
-        computerState.selectedSquare = null;
-        clearHighlights();
-        return;
-      }
-      if (piece && piece.color === computerState.playerColor) {
-        selectSquare(sq);
-        return;
-      }
-
-      const moves = computerState.game.moves({ square: computerState.selectedSquare, verbose: true });
-      const targetMove = moves.find(m => m.to === sq);
-
-      if (targetMove) {
-        const src = computerState.selectedSquare;
-        computerState.selectedSquare = null;
-        clearHighlights();
-
-        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
-          computerState.pendingPromotion = { source: src, target: sq };
-          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-        } else {
-          executePlayerMove(src, sq, 'q');
-        }
-      } else {
-        computerState.selectedSquare = null;
-        clearHighlights();
-      }
+      if (computerState.board) computerState.board.clearHighlights();
     }
 
     function showGenericPopup(iconHTML, title, desc, iconBgClass) {
@@ -1890,16 +1813,6 @@
       $('#board-popup-overlay').addClass('hidden').css('display', 'none');
     }
 
-    function updateCoordinates(orientation) {
-      if (orientation === 'black') {
-        $('#comp-rank-labels, #review-rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
-        $('#comp-file-labels, #review-file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
-      } else {
-        $('#comp-rank-labels, #review-rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
-        $('#comp-file-labels, #review-file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
-      }
-    }
-
     $(document).ready(() => {
       lucide.createIcons();
       renderBotGrid();
@@ -1909,26 +1822,7 @@
         checkForRejoinableMatch();
       }
 
-      $('.promo-choice-btn').on('click', function() {
-        const piece = $(this).attr('data-piece') || 'q';
-        $('#promotion-modal').addClass('hidden').css('display', 'none');
-        if (computerState.pendingPromotion) {
-          const { source, target } = computerState.pendingPromotion;
-          computerState.pendingPromotion = null;
-          executePlayerMove(source, target, piece);
-        }
-      });
-
-      $('#comp-board').on('click', '.square-55d63, [data-square]', function(e) {
-        if (Date.now() - (computerState.lastInteractionTime || 0) < 140) return;
-        computerState.lastInteractionTime = Date.now();
-        const sq = $(this).attr('data-square') || $(this).closest('.square-55d63').attr('data-square');
-        if (sq) handleSquareClick(sq);
-      });
-
       $(window).on('resize', () => {
-        if (computerState.board) computerState.board.resize();
-        if (reviewState.board) reviewState.board.resize();
         drawAdvantageGraph();
       });
     });

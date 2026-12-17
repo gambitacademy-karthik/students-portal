@@ -32,6 +32,10 @@ The React sign-in calls the `verify-student` Edge Function. Before using it:
 
 The function uses Supabase's built-in `SUPABASE_URL` and supports both legacy `SUPABASE_ANON_KEY`/`SUPABASE_SERVICE_ROLE_KEY` variables and the newer `SUPABASE_PUBLISHABLE_KEYS`/`SUPABASE_SECRET_KEYS` key rings. Add any custom site origins to `PORTAL_ALLOWED_ORIGINS` if needed. The migration replaces existing RLS policies on its listed portal tables. Student/activity rows become student-scoped; learning content is readable only to authenticated portal sessions. Review that change before applying it, especially if other clients depend on the old policies. The browser only contains a public key; the secret key remains server-side.
 
+## Shared chess board kit
+
+All interactive boards in the portal pages use the reusable kit in `../shared/chess-board/`. The React shell injects `academy-board.js` and `academy-board.css` into each page iframe, so the pages themselves only supply their game rules and UI. See `../shared/chess-board/README.md` for the API, options, and `demo.html` for a standalone example that can be copied into future projects.
+
 ## Install as an app
 
 The portal includes a web app manifest and a service worker. Open the deployed site over HTTPS, then use the browser's **Install app** or **Add to Home Screen** option. The service worker caches the app shell and built assets after an online visit; Supabase data and third-party chess resources still require an internet connection.

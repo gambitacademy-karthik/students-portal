@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gambit-students-portal-v1'
+const CACHE_NAME = 'gambit-students-portal-v3'
 const APP_BASE_URL = new URL('./', self.location.href)
 const APP_SHELL_URL = APP_BASE_URL.href
 const BUILD_MANIFEST_URL = new URL('precache-manifest.json', APP_BASE_URL)
@@ -6,8 +6,13 @@ const STATIC_URLS = [
   APP_SHELL_URL,
   BUILD_MANIFEST_URL.href,
   new URL('manifest.webmanifest', APP_BASE_URL).href,
-  new URL('pwa-icon.svg', APP_BASE_URL).href,
-  new URL('favicon.svg', APP_BASE_URL).href,
+  new URL('pwa-192x192.png', APP_BASE_URL).href,
+  new URL('pwa-512x512.png', APP_BASE_URL).href,
+  new URL('pwa-maskable-512x512.png', APP_BASE_URL).href,
+  new URL('apple-touch-icon.png', APP_BASE_URL).href,
+  new URL('favicon.ico', APP_BASE_URL).href,
+  new URL('favicon-32x32.png', APP_BASE_URL).href,
+  new URL('login-background.webp', APP_BASE_URL).href,
 ]
 
 self.addEventListener('install', (event) => {

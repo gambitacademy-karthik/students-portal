@@ -48,16 +48,6 @@
     .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
     .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
 
-    .square-55d63, .piece-417db {
-      cursor: pointer !important;
-      touch-action: manipulation;
-      user-select: none;
-    }
-
-    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
-    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
-    .highlight-piece-hint { background-color: rgba(239, 68, 68, 0.85) !important; box-shadow: inset 0 0 0 3px #ef4444 !important; }
-
     .board-coord-container {
       position: relative;
       padding: 16px 16px 26px 26px;
@@ -554,16 +544,6 @@
       }
     }
 
-    function updateCoordinates(orientation) {
-      if (orientation === 'black') {
-        $('#rank-labels').html('<span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span>');
-        $('#file-labels').html('<span>h</span><span>g</span><span>f</span><span>e</span><span>d</span><span>c</span><span>b</span><span>a</span>');
-      } else {
-        $('#rank-labels').html('<span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>');
-        $('#file-labels').html('<span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span>');
-      }
-    }
-
     function renderTipsHtml(rawTips) {
       if (!rawTips || !rawTips.trim()) {
         return `<li class="flex items-start gap-3 text-sm text-slate-200 font-medium py-1"><span class="w-2.5 h-2.5 rounded-full bg-amber-400 mt-1.5 shrink-0"></span><span>Identify the key tactical pattern and calculate forcing moves.</span></li>`;
@@ -811,23 +791,19 @@
       if (!state.studyBoard) return;
       state.studyBoard.flip();
       clearSelection();
-      updateCoordinates(state.studyBoard.orientation());
     }
 
     function removeHighlights() {
-      $('#study-board .square-55d63').removeClass('highlight-selected highlight-hint highlight-piece-hint');
+      if (state.studyBoard) state.studyBoard.clearHighlights();
     }
 
-    function highlightSquare(sq, cls) { $(`#study-board .square-${sq}`).addClass(cls); }
-
-    function selectSquare(sq) {
-      removeHighlights();
-      state.selectedSquare = sq;
-      highlightSquare(sq, 'highlight-selected');
-      state.studyGame.moves({ square: sq, verbose: true }).forEach(m => highlightSquare(m.to, 'highlight-hint'));
+    function highlightSquare(sq, cls) {
+      if (state.studyBoard) state.studyBoard.highlightSquare(sq, cls);
     }
 
-    function clearSelection() { state.selectedSquare = null; removeHighlights(); }
+    function clearSelection() {
+      if (state.studyBoard) state.studyBoard.clearSelection();
+    }
 
     function giveHint() {
       if (state.chapterHintsRemaining <= 0) return;
@@ -846,17 +822,8 @@
       }
     }
 
-    function isPromotionMove(source, target) {
-      const piece = state.studyGame.get(source);
-      if (!piece || piece.type !== 'p') return false;
-      return state.studyGame.moves({ square: source, verbose: true }).some(m => m.to === target && (m.flags.includes('p') || m.flags.includes('cp')));
-    }
-
     function cancelPromotion() {
-      state.pendingPromotion = null;
-      $('#promotion-modal').addClass('hidden').css('display', 'none');
-      if (state.studyBoard) state.studyBoard.position(state.studyGame.fen(), false);
-      clearSelection();
+      if (state.studyBoard) state.studyBoard.cancelPromotion();
     }
 
     function loadStudySum(idx) {
@@ -913,31 +880,17 @@
       $('#turn-dot').css('background-color', turn === 'w' ? '#ffffff' : '#1e293b');
       $('#study-status-msg').text(totalVars > 1 ? (solvedCount === 0 ? `Solve all ${totalVars} variations!` : `Variation ${solvedCount + 1}: Find another line!`) : 'Your turn to play! Tap or drag pieces to solve.').removeClass('text-rose-400 text-emerald-400').addClass('text-slate-200');
 
-      updateCoordinates(orientation);
-
       if (!state.studyBoard) {
-        state.studyBoard = Chessboard('study-board', {
+        state.studyBoard = AcademyBoard.mount('study-board', {
           position: sum.fen,
           orientation: orientation,
-          draggable: true,
-          showNotation: false,
           pieceTheme: PIECE_THEME,
-          onDragStart: (source, piece) => {
-            if (state.studyGame.game_over() || state.moveIndex >= state.solutionMoves.length) return false;
-            if ((state.studyGame.turn() === 'w' && piece.search(/^b/) !== -1) || (state.studyGame.turn() === 'b' && piece.search(/^w/) !== -1)) return false;
-          },
-          onDrop: (source, target) => {
-            state.lastTapHandledTime = Date.now();
-            if (source === target || target === 'offboard') { handleSquareTap(source); return 'snapback'; }
-            if (isPromotionMove(source, target)) {
-              state.pendingPromotion = { source, target };
-              $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-              return 'snapback';
-            }
-            clearSelection();
-            return handleStudyMove(source, target, null);
-          },
-          onSnapEnd: () => { if (state.studyBoard) state.studyBoard.position(state.studyGame.fen(), false); }
+          game: () => state.studyGame,
+          canInteract: () => !state.studyGame.game_over() && state.moveIndex < state.solutionMoves.length,
+          onMove: (from, to, promo) => handleStudyMove(from, to, promo),
+          coordinates: { rank: '#rank-labels', file: '#file-labels' },
+          selectionHighlightClasses: ['highlight-selected', 'highlight-hint', 'highlight-piece-hint'],
+          promotionModal: '#promotion-modal'
         });
       } else {
         state.studyBoard.orientation(orientation);
@@ -957,28 +910,6 @@
     }
 
     function resetStudySum() { resetStudySumToStart(); }
-
-    function handleSquareTap(sq) {
-      if (state.studyGame.game_over() || state.moveIndex >= state.solutionMoves.length) return;
-      const piece = state.studyGame.get(sq);
-      if (!state.selectedSquare) {
-        if (piece && piece.color === state.studyGame.turn()) selectSquare(sq);
-        return;
-      }
-      if (state.selectedSquare === sq) { clearSelection(); return; }
-      if (piece && piece.color === state.studyGame.turn()) { selectSquare(sq); return; }
-
-      const moves = state.studyGame.moves({ square: state.selectedSquare, verbose: true });
-      const targetMove = moves.find(m => m.to === sq);
-      if (targetMove) {
-        const src = state.selectedSquare;
-        clearSelection();
-        if (targetMove.flags.includes('p') || targetMove.flags.includes('cp')) {
-          state.pendingPromotion = { source: src, target: sq };
-          $('#promotion-modal').removeClass('hidden').css('display', 'flex');
-        } else handleStudyMove(src, sq, null);
-      } else clearSelection();
-    }
 
     function compareMoveWithExpected(playedMove, expectedMoveStr) {
       if (!playedMove || !expectedMoveStr) return false;
@@ -1088,22 +1019,6 @@
       await fetchCloudStudies();
 
       $('#popup-action-btn').on('click', dismissGenericPopup);
-
-      $('.promo-choice-btn').on('click', function() {
-        const piece = $(this).attr('data-piece');
-        $('#promotion-modal').addClass('hidden').css('display', 'none');
-        if (state.pendingPromotion) {
-          const { source, target } = state.pendingPromotion;
-          state.pendingPromotion = null;
-          handleStudyMove(source, target, piece);
-          if (state.studyBoard) state.studyBoard.position(state.studyGame.fen(), false);
-        }
-      });
-
-      $('#study-board').on('click', '.square-55d63', function() {
-        const sq = $(this).attr('data-square');
-        if (sq) handleSquareTap(sq);
-      });
     });
   </script>
 </body>
