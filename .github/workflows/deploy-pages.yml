@@ -28,15 +28,15 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web-app/package-lock.json
+          cache-dependency-path: Student portal/package-lock.json
 
       - name: Install dependencies
         run: npm ci
-        working-directory: web-app
+        working-directory: Student portal
 
       - name: Build site
         run: npm run build
-        working-directory: web-app
+        working-directory: Student portal
         env:
           VITE_BASE_PATH: ./
 
@@ -46,7 +46,7 @@ jobs:
       - name: Upload site artifact
         uses: actions/upload-pages-artifact@v3
         with:
-          path: web-app/dist
+          path: Student portal/dist
 
   deploy:
     environment:

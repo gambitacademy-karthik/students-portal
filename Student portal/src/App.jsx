@@ -9,8 +9,9 @@ import puzzlesPage from '../../legacy-reference/Students Portal Puzzles V3.3.htm
 import studiesPage from '../../legacy-reference/Students Portal Studies V2.8.html?raw'
 import streakPage from '../../legacy-reference/Students Portal Streak V1.3.html?raw'
 import trainingsPage from '../../legacy-reference/Students Training Portal V1.3.html?raw'
-import boardKitCss from '../../shared/chess-board/academy-board.css?raw'
-import boardKitJs from '../../shared/chess-board/academy-board.js?raw'
+import boardKitCss from '../../Shared Libraries/chess-board/academy-board.css?raw'
+import boardKitJs from '../../Shared Libraries/chess-board/academy-board.js?raw'
+import engineUrl from '../../Shared Libraries/engine/stockfish.js?url'
 import { supabase } from './lib/supabase.js'
 import './index.css'
 import './App.css'
@@ -184,11 +185,15 @@ const boardKitScript = `<style data-academy-board-kit>${boardKitCss}</style>
 <script data-academy-board-kit>${boardKitJs.replace(/<\/script/gi, '<\\/script')}</script>
 `
 
+// Legacy pages run inside srcdoc iframes, so resolve the engine to an absolute same-origin URL for their workers.
+const engineScript = `<script data-gambit-engine>window.__GAMBIT_ENGINE_URL__=${JSON.stringify(new URL(engineUrl, window.location.href).href).replace(/</g, '\\u003c')};</script>
+`
+
 function injectBoardKit(html) {
   if (html.includes('data-academy-board-kit')) return html
   const headEnd = html.toLowerCase().indexOf('</head>')
-  if (headEnd === -1) return `${boardKitScript}${html}`
-  return `${html.slice(0, headEnd)}${boardKitScript}${html.slice(headEnd)}`
+  if (headEnd === -1) return `${boardKitScript}${engineScript}${html}`
+  return `${html.slice(0, headEnd)}${boardKitScript}${engineScript}${html.slice(headEnd)}`
 }
 
 function preparePage(html) {

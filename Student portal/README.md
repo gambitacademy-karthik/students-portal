@@ -34,7 +34,11 @@ The function uses Supabase's built-in `SUPABASE_URL` and supports both legacy `S
 
 ## Shared chess board kit
 
-All interactive boards in the portal pages use the reusable kit in `../shared/chess-board/`. The React shell injects `academy-board.js` and `academy-board.css` into each page iframe, so the pages themselves only supply their game rules and UI. See `../shared/chess-board/README.md` for the API, options, and `demo.html` for a standalone example that can be copied into future projects.
+All interactive boards in the portal pages use the reusable kit in `../Shared Libraries/chess-board/`. The React shell injects `academy-board.js` and `academy-board.css` into each page iframe, so the pages themselves only supply their game rules and UI. See `../Shared Libraries/chess-board/README.md` for the API, options, and `demo.html` for a standalone example that can be copied into future projects.
+
+## Shared chess engine
+
+The Computer, Practice, and Online game-review pages use **Stockfish 10.0.2** from `../Shared Libraries/engine/stockfish.js` (GPLv3 — see `../Shared Libraries/engine/LICENSE` and `../Shared Libraries/engine/README.md`). The React shell passes its bundled URL to the pages through `window.__GAMBIT_ENGINE_URL__`; pages opened directly from `legacy-reference/` still fall back to the original CDN copy.
 
 ## Install as an app
 

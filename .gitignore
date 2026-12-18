@@ -1,2 +1,5 @@
 # default gitignore file
 /supabase/.temp/
+
+# Separate coach-portal git repository
+/Coach portal/

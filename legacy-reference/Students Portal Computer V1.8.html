@@ -628,7 +628,8 @@
 
       initWorker() {
         try {
-          const workerCode = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+          const engineSource = window.__GAMBIT_ENGINE_URL__ || 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+          const workerCode = `importScripts('${engineSource}');`;
           const blob = new Blob([workerCode], { type: 'application/javascript' });
           const workerUrl = URL.createObjectURL(blob);
           this.worker = new Worker(workerUrl);
@@ -1307,7 +1308,8 @@
     function initReviewStockfish() {
       if (reviewState.worker) return;
       try {
-        const workerCode = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+        const engineSource = window.__GAMBIT_ENGINE_URL__ || 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+        const workerCode = `importScripts('${engineSource}');`;
         const blob = new Blob([workerCode], { type: 'application/javascript' });
         reviewState.worker = new Worker(URL.createObjectURL(blob));
 

@@ -991,7 +991,8 @@
     function initStockfish() {
       if (state.stockfishWorker) return;
       try {
-        const workerScript = `importScripts('https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js');`;
+        const engineSource = window.__GAMBIT_ENGINE_URL__ || 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
+        const workerScript = `importScripts('${engineSource}');`;
         const blob = new Blob([workerScript], { type: 'application/javascript' });
         state.stockfishWorker = new Worker(URL.createObjectURL(blob));
 
