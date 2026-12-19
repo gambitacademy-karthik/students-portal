@@ -272,13 +272,11 @@ function AuthProvider({ children }) {
       verifiedAuthUserId.current = null
       clearLegacyStudent()
       setAuth({
-        error: 'Your session could not be verified. Please sign in again.',
+        error: 'We could not verify your saved session. Check your connection and try again.',
         loading: false,
-        session: null,
+        session,
         student: null,
       })
-      const { error: signOutError } = await supabase.auth.signOut()
-      if (signOutError) console.error('Unable to clear the invalid Supabase session', signOutError)
     }
   }, [])
 
@@ -364,8 +362,12 @@ function AuthProvider({ children }) {
     setAuth({ error: null, loading: false, session: null, student: null })
   }, [])
 
+  const retryVerification = useCallback(() => {
+    if (auth.session) void hydrateSession(auth.session)
+  }, [auth.session, hydrateSession])
+
   return (
-    <AuthContext.Provider value={{ ...auth, login, logout }}>
+    <AuthContext.Provider value={{ ...auth, login, logout, retryVerification }}>
       {children}
     </AuthContext.Provider>
   )
@@ -484,6 +486,45 @@ function StudentLogin({ onAuthenticated }) {
               </button>
             </div>
           </form>
+        </section>
+      </div>
+    </main>
+  )
+}
+
+function SessionRecovery() {
+  const { error, loading, logout, retryVerification } = useAuth()
+  const [logoutError, setLogoutError] = useState('')
+
+  async function handleLogout() {
+    setLogoutError('')
+    try {
+      await logout()
+    } catch (logoutFailure) {
+      console.error('Unable to end the Supabase session', logoutFailure)
+      setLogoutError('Unable to sign out. Please try again.')
+    }
+  }
+
+  return (
+    <main className="auth-screen">
+      <LoginBackdrop />
+      <div className="auth-content">
+        <section className="auth-card" aria-labelledby="session-recovery-title">
+          <div className="auth-card-head">
+            <p className="auth-eyebrow">Gambit Chess Academy</p>
+            <h1 id="session-recovery-title">Checking your session</h1>
+            <p className="auth-description">{error}</p>
+          </div>
+          {logoutError && <p className="auth-error" role="alert">{logoutError}</p>}
+          <div className="auth-actions" style={{ gap: '0.75rem', flexWrap: 'wrap' }}>
+            <button className="auth-submit" disabled={loading} onClick={retryVerification} type="button">
+              {loading ? 'Checking…' : 'Retry'}
+            </button>
+            <button className="auth-submit" disabled={loading} onClick={handleLogout} type="button">
+              Sign out
+            </button>
+          </div>
         </section>
       </div>
     </main>
@@ -762,6 +803,10 @@ function App() {
         <p className="auth-loading" role="status">Checking your student session…</p>
       </main>
     )
+  }
+
+  if (session && !student) {
+    return <SessionRecovery />
   }
 
   if (!session || !student) {
