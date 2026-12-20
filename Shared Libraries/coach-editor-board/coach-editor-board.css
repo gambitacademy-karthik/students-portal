@@ -1,0 +1,223 @@
+/*
+ * CoachEditorBoard — shared Gambit Coach Portal board editor styles.
+ * Scoped to coach-editor-* / ceb-* classes so they never clash with host pages.
+ */
+
+.coach-editor-slot {
+  width: 100%;
+  max-width: 580px;
+}
+
+.coach-editor-slot[data-coach-editor-slot="black-palette"] {
+  margin-bottom: 6px;
+}
+
+.coach-editor-slot[data-coach-editor-slot="white-palette"] {
+  margin-top: 6px;
+}
+
+.coach-editor-slot[hidden] {
+  display: none !important;
+}
+
+.ceb-palette {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.25);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ceb-palette-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 4px 0;
+  border-radius: 0.75rem;
+  background: #020617;
+  border: 1px solid #1e293b;
+  color: #e2e8f0;
+  font-family: inherit;
+  font-size: 1.5rem;
+  line-height: 1.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.ceb-palette-btn:hover {
+  background: #0f172a;
+  border-color: #334155;
+}
+
+.ceb-palette-btn:active {
+  transform: scale(0.95);
+}
+
+.ceb-palette-btn:focus-visible {
+  outline: 2px solid #fbbf24;
+  outline-offset: 2px;
+}
+
+.ceb-palette-btn.ceb-tool-hand,
+.ceb-palette-btn.ceb-tool-trash {
+  padding: 6px 0;
+}
+
+.ceb-palette-btn.ceb-tool-hand {
+  color: #94a3b8;
+}
+
+.ceb-palette-btn.ceb-tool-trash {
+  color: #fb7185;
+}
+
+.ceb-palette-btn.ceb-black-piece {
+  color: #e2e8f0;
+}
+
+.ceb-palette-btn.ceb-white-piece {
+  color: #f1f5f9;
+}
+
+.ceb-palette-btn.active-piece {
+  border-color: #f59e0b !important;
+  background-color: rgba(245, 158, 11, 0.25) !important;
+  box-shadow: 0 0 0 2px #f59e0b !important;
+}
+
+.ceb-palette-btn svg {
+  width: 16px;
+  height: 16px;
+  display: block;
+}
+
+.ceb-fen-bar {
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: 8px;
+  padding: 10px;
+  background: #0f172a;
+  border: 1px solid #1e293b;
+  border-radius: 1rem;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+
+.ceb-fen-label {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  font-weight: 700;
+  color: #94a3b8;
+  padding-left: 4px;
+  flex-shrink: 0;
+}
+
+.ceb-fen-input {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  background: #020617;
+  border: 1px solid #1e293b;
+  color: #e2e8f0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  padding: 6px 10px;
+  border-radius: 0.75rem;
+  outline: none;
+}
+
+.ceb-fen-input:focus {
+  box-shadow: 0 0 0 1px #fbbf24;
+}
+
+.ceb-fen-input::placeholder {
+  color: #64748b;
+}
+
+.ceb-icon-btn,
+.ceb-load-btn,
+.ceb-save-btn {
+  flex-shrink: 0;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.ceb-icon-btn:active,
+.ceb-load-btn:active,
+.ceb-save-btn:active {
+  transform: scale(0.95);
+}
+
+.ceb-icon-btn {
+  padding: 8px;
+  border-radius: 0.75rem;
+  background: #020617;
+  color: #cbd5e1;
+  border: 1px solid #1e293b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.ceb-icon-btn:hover {
+  background: #1e293b;
+}
+
+.ceb-icon-btn svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.ceb-load-btn {
+  padding: 6px 10px;
+  border-radius: 0.75rem;
+  border: 0;
+  background: #fbbf24;
+  color: #172554;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.ceb-load-btn:hover {
+  background: #fcd34d;
+}
+
+.ceb-save-btn {
+  padding: 6px 12px;
+  border-radius: 0.75rem;
+  border: 0;
+  background: #10b981;
+  color: #020617;
+  font-size: 12px;
+  font-weight: 800;
+}
+
+.ceb-save-btn:hover {
+  background: #34d399;
+}
+
+.coach-editor-toggle.is-active {
+  color: #38bdf8 !important;
+}
+
+.coach-editor-toggle:not(.is-active) {
+  color: #94a3b8 !important;
+}

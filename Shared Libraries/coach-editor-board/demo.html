@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Coach Editor Board — Shared Library Demo</title>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
+  <link rel="stylesheet" href="./coach-editor-board.css" />
+  <style>
+    :root, body { margin: 0; padding: 0; min-height: 100vh; background: #050811; color: #f8fafc; font-family: "Outfit", system-ui, sans-serif; }
+    .demo-page { max-width: 640px; margin: 0 auto; padding: 24px 16px 48px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+    .demo-head { width: 100%; text-align: center; }
+    .demo-head h1 { margin: 0 0 4px; font-size: 20px; }
+    .demo-head p { margin: 0; color: #94a3b8; font-size: 13px; }
+    .white-1e1d7 { background-color: #e2e8f0 !important; color: #334155; }
+    .black-3c85d { background-color: #475569 !important; color: #e2e8f0; }
+    .square-55d63, .piece-417db { cursor: pointer !important; touch-action: manipulation; -webkit-tap-highlight-color: transparent; user-select: none; }
+    .highlight-selected { background-color: rgba(59, 130, 246, 0.6) !important; box-shadow: inset 0 0 0 3px #3b82f6 !important; }
+    .highlight-hint { background-color: rgba(16, 185, 129, 0.5) !important; box-shadow: inset 0 0 0 3px #10b981 !important; }
+    .board-coord-container { position: relative; padding: 16px 16px 26px 26px; background: #0f172a; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 1.5rem; box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7); width: 100%; max-width: 580px; box-sizing: border-box; }
+    #demo-board { width: 100% !important; aspect-ratio: 1 / 1; }
+    #demo-board .chessboard-63f37 { width: 100% !important; height: 100% !important; }
+    .board-file-labels { display: flex; justify-content: space-around; position: absolute; bottom: 6px; left: 26px; right: 16px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-transform: uppercase; }
+    .board-rank-labels { display: flex; flex-direction: column; justify-content: space-around; position: absolute; top: 16px; bottom: 26px; left: 7px; width: 14px; color: #94a3b8; font-size: 13px; font-weight: 800; font-family: monospace; text-align: center; }
+    .demo-toolbar { width: 100%; max-width: 580px; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-top: 4px; }
+    .demo-toolbar button { background: #0f172a; border: 1px solid #1e293b; color: #cbd5e1; border-radius: 1rem; padding: 10px 8px; font-family: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+    .demo-toolbar button:hover { background: #1e293b; }
+    .demo-output { width: 100%; max-width: 580px; background: #0f172a; border: 1px solid #1e293b; border-radius: 1rem; padding: 12px 14px; box-sizing: border-box; font-size: 12px; }
+    .demo-output strong { display: block; color: #94a3b8; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 4px; }
+    .demo-output pre { margin: 0 0 10px; white-space: pre-wrap; word-break: break-word; font-family: ui-monospace, Menlo, Consolas, monospace; color: #e2e8f0; }
+    .demo-output pre:last-child { margin-bottom: 0; }
+    .demo-toast { position: fixed; top: 16px; right: 16px; background: #312e81; color: #fff; padding: 10px 14px; border-radius: 12px; font-size: 12px; font-weight: 700; opacity: 0; transform: translateY(-6px); transition: opacity 0.2s ease, transform 0.2s ease; pointer-events: none; }
+    .demo-toast.is-visible { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="demo-page">
+    <div class="demo-head">
+      <h1>Coach Editor Board — Shared Library Demo</h1>
+      <p>Pick a piece and click a square to edit the position, or paste a FEN and press Load.</p>
+    </div>
+
+    <div data-coach-editor-slot="black-palette"></div>
+
+    <div class="board-coord-container">
+      <div id="demo-rank-labels" class="board-rank-labels"><span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span></div>
+      <div id="demo-board"></div>
+      <div id="demo-file-labels" class="board-file-labels"><span>a</span><span>b</span><span>c</span><span>d</span><span>e</span><span>f</span><span>g</span><span>h</span></div>
+    </div>
+
+    <div data-coach-editor-slot="white-palette"></div>
+    <div data-coach-editor-slot="fen-feeder"></div>
+
+    <div class="demo-toolbar">
+      <button type="button" id="demo-reset">Reset</button>
+      <button type="button" id="demo-flip">Flip</button>
+      <button type="button" id="demo-toggle" data-coach-editor-toggle>Editor</button>
+    </div>
+
+    <div class="demo-output">
+      <strong>Current FEN</strong>
+      <pre id="demo-fen"></pre>
+      <strong>Last saved position</strong>
+      <pre id="demo-saved">—</pre>
+    </div>
+  </div>
+  <div id="demo-toast" class="demo-toast"></div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
+  <script src="./coach-editor-board.js"></script>
+  <script>
+    (function () {
+      var START_FEN = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+      var state = { game: new Chess(START_FEN), board: null, selectedSquare: null, editor: null };
+      var fenOutput = document.getElementById('demo-fen');
+      var savedOutput = document.getElementById('demo-saved');
+      var toastEl = document.getElementById('demo-toast');
+      var toastTimer = null;
+
+      function showToast(message, type) {
+        toastEl.textContent = message;
+        toastEl.style.background = type === 'error' ? '#be123c' : type === 'success' ? '#047857' : '#312e81';
+        toastEl.classList.add('is-visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function () { toastEl.classList.remove('is-visible'); }, 2200);
+      }
+
+      function updateCoordinates(orientation) {
+        var ranks = orientation === 'black' ? ['1', '2', '3', '4', '5', '6', '7', '8'] : ['8', '7', '6', '5', '4', '3', '2', '1'];
+        var files = orientation === 'black' ? ['h', 'g', 'f', 'e', 'd', 'c', 'b', 'a'] : ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+        document.getElementById('demo-rank-labels').innerHTML = ranks.map(function (r) { return '<span>' + r + '</span>'; }).join('');
+        document.getElementById('demo-file-labels').innerHTML = files.map(function (f) { return '<span>' + f + '</span>'; }).join('');
+      }
+
+      function clearSelection() {
+        state.selectedSquare = null;
+        $('#demo-board .square-55d63').removeClass('highlight-selected highlight-hint');
+      }
+
+      function highlightSquare(square, className) {
+        $('#demo-board .square-' + square).addClass(className);
+      }
+
+      function selectSquare(square) {
+        clearSelection();
+        state.selectedSquare = square;
+        highlightSquare(square, 'highlight-selected');
+        state.game.moves({ square: square, verbose: true }).forEach(function (move) {
+          highlightSquare(move.to, 'highlight-hint');
+        });
+      }
+
+      function handleTap(square) {
+        if (state.editor && state.editor.handleSquareClick(square)) return;
+        var piece = state.game.get(square);
+        if (!state.selectedSquare) {
+          if (piece && piece.color === state.game.turn()) selectSquare(square);
+          return;
+        }
+        if (state.selectedSquare === square) {
+          clearSelection();
+          return;
+        }
+        if (piece && piece.color === state.game.turn()) {
+          selectSquare(square);
+          return;
+        }
+        if (state.game.move({ from: state.selectedSquare, to: square, promotion: 'q' })) {
+          clearSelection();
+          state.board.position(state.game.fen(), false);
+          state.editor.setFenInput(state.game.fen());
+          fenOutput.textContent = state.game.fen();
+        } else {
+          clearSelection();
+        }
+      }
+
+      state.board = Chessboard('demo-board', {
+        position: START_FEN,
+        orientation: 'white',
+        draggable: true,
+        showNotation: false,
+        pieceTheme: 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png',
+        onDragStart: function (source, piece) {
+          if (state.editor && state.editor.hasSelectedPiece()) return false;
+          if (state.game.game_over()) return false;
+          if ((state.game.turn() === 'w' && piece.search(/^b/) !== -1) || (state.game.turn() === 'b' && piece.search(/^w/) !== -1)) return false;
+        },
+        onDrop: function (source, target) {
+          if (source === target || target === 'offboard') return 'snapback';
+          clearSelection();
+          var move = state.game.move({ from: source, to: target, promotion: 'q' });
+          if (!move) return 'snapback';
+          state.editor.setFenInput(state.game.fen());
+          fenOutput.textContent = state.game.fen();
+        },
+        onSnapEnd: function () {
+          state.board.position(state.game.fen(), false);
+        }
+      });
+
+      document.getElementById('demo-board').addEventListener('click', function (event) {
+        var squareEl = event.target.closest('.square-55d63');
+        if (squareEl && squareEl.getAttribute('data-square')) handleTap(squareEl.getAttribute('data-square'));
+      });
+
+      state.editor = CoachEditorBoard.mount({
+        initialActive: true,
+        getGame: function () { return state.game; },
+        setGame: function (game) { state.game = game; },
+        getBoard: function () { return state.board; },
+        onChange: function (fen) {
+          fenOutput.textContent = fen;
+        },
+        onSavePosition: function (fen) {
+          savedOutput.textContent = fen;
+          showToast('Position saved!', 'success');
+        },
+        notify: showToast
+      });
+
+      document.getElementById('demo-reset').addEventListener('click', function () {
+        state.game = new Chess(START_FEN);
+        state.board.position(START_FEN, false);
+        state.editor.setFenInput(START_FEN);
+        clearSelection();
+        fenOutput.textContent = START_FEN;
+      });
+
+      document.getElementById('demo-flip').addEventListener('click', function () {
+        state.board.flip();
+        updateCoordinates(state.board.orientation());
+        clearSelection();
+      });
+
+      fenOutput.textContent = START_FEN;
+      updateCoordinates('white');
+    })();
+  </script>
+</body>
+</html>
