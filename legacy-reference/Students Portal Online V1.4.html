@@ -29,13 +29,13 @@
     } catch(e) {}
   </script>
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" integrity="sha384-q94+BZtLrkL1/ohfjR8c6L+A6qzNH9R2hBLwyoAfu3i/WCvQjzL2RQJ3uNHDISdU" crossorigin="anonymous" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" integrity="sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js" integrity="sha384-8Vi8VHwn3vjQ9eUHUxex3JSN/NFqUg3QbPyX8kWyb93+8AC/pPWTzj+nHtbC5bxD" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js" integrity="sha384-tTkFttkBclaU1cloKwOi9xk3pbao3VZxTjLNBt8iFABWDBQibbAbWpVmO28zMuxq" crossorigin="anonymous"></script>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
 
   <style>
@@ -586,7 +586,7 @@
     const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImpjaGNwcWJla2VpbWNkcGpsbXZpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzU4NDYyNTQsImV4cCI6MjA5MTQyMjI1NH0.PF1bX5BVjNZrGScO5VsutwO4tZFewX5JO3GjyKUcG5I';
     const supabaseClient = window.supabase ? window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY) : null;
 
-    const PIECE_THEME = 'https://chessboardjs.com/img/chesspieces/wikipedia/{piece}.png';
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@bfb9315cd44d22c4a3ccc883ab4c0b42e902557e/website/img/chesspieces/wikipedia/{piece}.png';
 
     function getAuthenticatedStudent() {
       let stu = null;
@@ -625,6 +625,7 @@
     let currentStudent = getAuthenticatedStudent();
 
     window.addEventListener('message', function(event) {
+      if (event.source !== window.parent || event.origin !== window.origin) return;
       if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
         const s = event.data.student;
         currentStudent = { id: String(s.id), f_name: s.f_name, l_name: s.l_name };
@@ -766,9 +767,18 @@
       showToast('Challenge declined. You can try again after a short cooldown.', 'info');
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function showToast(msg, type = 'info') {
       const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
-      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}"></div>`).text(String(msg ?? ''));
       $('#toast-container').append(toast);
       setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
     }
@@ -1071,7 +1081,8 @@
 
           const isPlaying = (u.status === 'Playing');
           const challengeStatus = getChallengeStatus(u.id);
-          const opponentId = String(u.id).replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+          const opponentId = escapeHtml(u.id);
+          const opponentName = escapeHtml(u.name || 'Student');
           const challengeDisabled = isPlaying || challengeStatus.disabled;
           const challengeText = isPlaying
             ? 'Playing ⚔️'
@@ -1082,15 +1093,15 @@
               <div class="flex items-center gap-3">
                 <span class="w-3 h-3 rounded-full ${isPlaying ? 'bg-amber-400 animate-pulse' : 'bg-emerald-400'}"></span>
                 <div>
-                  <h4 class="text-xs font-bold text-white">${u.name}</h4>
+                  <h4 class="text-xs font-bold text-white">${opponentName}</h4>
                   <p class="text-[10px] font-mono font-bold ${isPlaying ? 'text-amber-400' : 'text-emerald-400'}">
                     ${isPlaying ? '🔴 In Match' : '🟢 Online & Ready'}
                   </p>
                 </div>
               </div>
-              <button 
-                onclick="${isPlaying ? '' : `openInviteModal('${u.id}', '${u.name.replace(/'/g, "\\'")}')`}"
+              <button
                 data-opponent-id="${opponentId}"
+                data-opponent-name="${opponentName}"
                 data-player-playing="${isPlaying}"
                 ${challengeDisabled ? 'disabled' : ''}
                 class="challenge-student-btn px-3.5 py-1.5 rounded-xl text-xs font-bold transition shadow ${challengeDisabled ? 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700 opacity-50' : 'bg-indigo-600 hover:bg-indigo-500 text-white active:scale-95'}">
@@ -1099,6 +1110,12 @@
             </div>
           `);
         }
+      });
+
+      container.off('click', '.challenge-student-btn').on('click', '.challenge-student-btn', function() {
+        const button = $(this);
+        if (button.prop('disabled')) return;
+        openInviteModal(button.attr('data-opponent-id'), button.attr('data-opponent-name') || 'Student');
       });
 
       $('#online-count').text(`${count} Online`);
@@ -1894,16 +1911,19 @@
             tbody.append(`
               <tr class="hover:bg-slate-800/40">
                 <td class="py-2.5 px-3 text-slate-400">${dateStr}</td>
-                <td class="py-2.5 px-3 text-slate-200 font-bold">vs ${oppName} <span class="text-[10px] text-slate-500 font-mono">(${myColorBadge})</span></td>
-                <td class="py-2.5 px-3">${resBadge} <span class="text-[10px] text-slate-500">(${g.result_reason || 'End'})</span></td>
+                <td class="py-2.5 px-3 text-slate-200 font-bold">vs ${escapeHtml(oppName || 'Opponent')} <span class="text-[10px] text-slate-500 font-mono">(${myColorBadge})</span></td>
+                <td class="py-2.5 px-3">${resBadge} <span class="text-[10px] text-slate-500">(${escapeHtml(g.result_reason || 'End')})</span></td>
                 <td class="py-2.5 px-3 text-slate-400">${tcStr}</td>
                 <td class="py-2.5 px-3 text-right">
-                  <button onclick="loadGameForReview('${g.id}')" class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1 rounded-lg text-[11px] transition">
+                  <button data-game-id="${escapeHtml(g.id)}" class="review-game-btn bg-indigo-600 hover:bg-indigo-500 text-white font-bold px-3 py-1 rounded-lg text-[11px] transition">
                     Review ➔
                   </button>
                 </td>
               </tr>
             `);
+          });
+          tbody.off('click', '.review-game-btn').on('click', '.review-game-btn', function() {
+            loadGameForReview($(this).attr('data-game-id'));
           });
         } else {
           tbody.html('<tr><td colspan="5" class="py-8 text-center text-slate-500">No completed matches found yet. Challenge someone!</td></tr>');

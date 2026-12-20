@@ -48,9 +48,9 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js" integrity="sha384-tTkFttkBclaU1cloKwOi9xk3pbao3VZxTjLNBt8iFABWDBQibbAbWpVmO28zMuxq" crossorigin="anonymous"></script>
 </head>
 <body class="min-h-screen flex flex-col antialiased bg-[#050811] text-slate-100" style="font-family: 'Outfit', sans-serif;">
   <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
@@ -285,7 +285,7 @@
 
     // Listen for Wix Parent Bridge Message
     window.addEventListener('message', function(event) {
-      if (event.source === window.parent && event.origin === window.parent.location.origin) {
+      if (event.source === window.parent && event.origin === window.origin) {
         const message = event.data;
         if (message && message.type === 'PORTAL_AVAILABLE_STUDENT_COUNT') {
           const count = Number(message.count);
@@ -453,6 +453,15 @@
       }
     }
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function renderStudentProfiles(students) {
       const container = document.getElementById('student-profile-list');
       container.innerHTML = '';
@@ -460,8 +469,8 @@
         const label = document.createElement('label');
         label.className = 'flex items-center justify-between p-3.5 rounded-2xl border-2 cursor-pointer bg-stone-50 border-stone-200 hover:border-blue-600 transition';
         label.innerHTML = `
-          <span class="font-bold text-slate-800 text-sm">${s.f_name} ${s.l_name}</span>
-          <input type="radio" name="student-profile" value="${s.id}" ${idx === 0 ? 'checked' : ''} class="w-4 h-4 text-blue-600">
+          <span class="font-bold text-slate-800 text-sm">${escapeHtml(s.f_name)} ${escapeHtml(s.l_name)}</span>
+          <input type="radio" name="student-profile" value="${escapeHtml(s.id)}" ${idx === 0 ? 'checked' : ''} class="w-4 h-4 text-blue-600">
         `;
         container.appendChild(label);
       });

@@ -36,13 +36,13 @@
   <link rel="preconnect" href="https://cdn.jsdelivr.net" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800;900&display=swap" />
 
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js"></script>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.css" integrity="sha384-q94+BZtLrkL1/ohfjR8c6L+A6qzNH9R2hBLwyoAfu3i/WCvQjzL2RQJ3uNHDISdU" crossorigin="anonymous" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jquery/3.6.0/jquery.min.js" integrity="sha384-vtXRMe3mGCbOeY7l30aIg8H9p3GdeSe4IFlP6G8JMa7o7lXvnz3GFKzPxzJdPfGK" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chess.js/0.10.3/chess.min.js" integrity="sha384-aH7F59TKSh8OEAivbclch9UUnWn/Uy8AQlYYKzpVaQkAp8W6IF2VocW/knEeRwT0" crossorigin="anonymous"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/chessboard-js/1.0.0/chessboard-1.0.0.min.js" integrity="sha384-8Vi8VHwn3vjQ9eUHUxex3JSN/NFqUg3QbPyX8kWyb93+8AC/pPWTzj+nHtbC5bxD" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js" integrity="sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV" crossorigin="anonymous"></script>
+  <script src="https://cdn.jsdelivr.net/npm/lucide@0.344.0/dist/umd/lucide.min.js" integrity="sha384-tTkFttkBclaU1cloKwOi9xk3pbao3VZxTjLNBt8iFABWDBQibbAbWpVmO28zMuxq" crossorigin="anonymous"></script>
   
   <style>
     body { font-family: 'Outfit', sans-serif; background-color: #050811; color: #f8fafc; }
@@ -375,7 +375,7 @@
       auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }
     }) : null;
 
-    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@master/website/img/chesspieces/wikipedia/{piece}.png';
+    const PIECE_THEME = 'https://cdn.jsdelivr.net/gh/oakmac/chessboardjs@bfb9315cd44d22c4a3ccc883ab4c0b42e902557e/website/img/chesspieces/wikipedia/{piece}.png';
     const DEFAULT_TIMERS_SEC = [120, 90, 60, 30, 20]; // 2m, 1.5m, 1m, 30s, 20s
     const ENGINE_CLOCK_SEC = 300; // 5 minutes for engine across all 5 conditions
 
@@ -457,6 +457,7 @@
     }
 
     window.addEventListener('message', function(event) {
+      if (event.source !== window.parent || event.origin !== window.origin) return;
       if (event.data && event.data.type === 'RESTORE_STUDENT' && event.data.student) {
         const s = event.data.student;
         const resolvedId = String(s.id || s.student_id || '').trim();
@@ -528,9 +529,18 @@
       engineTimeMs: ENGINE_CLOCK_SEC * 1000
     };
 
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
     function showToast(msg, type = 'info') {
       const colors = { success: 'bg-emerald-600 text-white', error: 'bg-rose-600 text-white', info: 'bg-indigo-600 text-white' };
-      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}">${msg}</div>`);
+      const toast = $(`<div class="pointer-events-auto px-4 py-3 rounded-2xl shadow-2xl text-xs font-bold ${colors[type] || colors.info}"></div>`).text(String(msg ?? ''));
       $('#toast-container').append(toast);
       setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
     }
@@ -1116,21 +1126,24 @@
 
       categories.forEach(cat => {
         const isSel = (state.selectedCategory === cat);
-        const safeCat = cat.replace(/'/g, "\\'");
         catListEl.append(`
-          <div onclick="selectCategory('${safeCat}')" class="p-3.5 rounded-2xl border ${isSel ? 'border-amber-400 bg-amber-500/10 shadow-lg' : 'border-slate-800 bg-slate-900'} cursor-pointer hover:border-slate-700 transition select-none">
-            <span class="text-[10px] font-bold text-emerald-400 font-mono">${catTiers[cat]}</span>
-            <h4 class="text-sm font-extrabold text-white mt-0.5">${cat}</h4>
+          <div data-category="${escapeHtml(cat)}" class="practice-category-card p-3.5 rounded-2xl border ${isSel ? 'border-amber-400 bg-amber-500/10 shadow-lg' : 'border-slate-800 bg-slate-900'} cursor-pointer hover:border-slate-700 transition select-none">
+            <span class="text-[10px] font-bold text-emerald-400 font-mono">${escapeHtml(catTiers[cat])}</span>
+            <h4 class="text-sm font-extrabold text-white mt-0.5">${escapeHtml(cat)}</h4>
             <span class="text-xs text-slate-400 font-mono">Positions: ${catCounts[cat]}</span>
           </div>
         `);
+      });
+
+      catListEl.off('click', '.practice-category-card').on('click', '.practice-category-card', function() {
+        selectCategory($(this).attr('data-category'));
       });
 
       const feedEl = $('#positions-feed-container').empty();
       const currentPositions = state.allPositions.filter(p => (p.category || 'General').trim() === state.selectedCategory);
 
       currentPositions.forEach((pos, idx) => {
-        const tagsHtml = (pos.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full border border-slate-700 text-[10px] text-slate-300 font-mono">${t}</span>`).join(' ');
+        const tagsHtml = (pos.tags || []).map(t => `<span class="px-2 py-0.5 rounded-full border border-slate-700 text-[10px] text-slate-300 font-mono">${escapeHtml(t)}</span>`).join(' ');
         const isRandom = (pos.position_mode === 'random');
         const modeBadge = isRandom 
           ? '<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-indigo-500/20 text-indigo-300 border border-indigo-500/30">🎲 Dynamic Shuffle</span>' 
@@ -1150,17 +1163,17 @@
         }
 
         feedEl.append(`
-          <div onclick="openArena('${pos.id}')" class="p-4 bg-slate-900 border ${prog.mastered ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-indigo-500 rounded-3xl flex flex-col sm:flex-row items-center gap-4 cursor-pointer transition shadow-lg group">
+          <div data-position-id="${escapeHtml(pos.id)}" class="practice-position-card p-4 bg-slate-900 border ${prog.mastered ? 'border-emerald-500/40' : 'border-slate-800'} hover:border-indigo-500 rounded-3xl flex flex-col sm:flex-row items-center gap-4 cursor-pointer transition shadow-lg group">
             <div id="mini-board-${idx}" class="w-32 h-32 rounded-xl overflow-hidden border border-slate-800 shrink-0 pointer-events-none"></div>
             <div class="flex-1 min-w-0">
               <div class="flex flex-wrap items-center gap-2">
-                <h3 class="text-base font-extrabold text-white group-hover:text-amber-400 transition">${pos.name}</h3>
+                <h3 class="text-base font-extrabold text-white group-hover:text-amber-400 transition">${escapeHtml(pos.name)}</h3>
                 ${masteredBadge}
               </div>
-              <p class="text-xs text-slate-400 mt-1">${pos.description || 'Play till you win'}</p>
+              <p class="text-xs text-slate-400 mt-1">${escapeHtml(pos.description || 'Play till you win')}</p>
               <div class="flex flex-wrap items-center gap-2 mt-3">
-                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">${pos.level}</span>
-                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Goal: ${pos.goal}</span>
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-blue-500/20 text-blue-300 border border-blue-500/30">${escapeHtml(pos.level)}</span>
+                <span class="px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">Goal: ${escapeHtml(pos.goal)}</span>
                 ${timedBadge}
                 ${modeBadge}
                 ${tagsHtml}
@@ -1169,6 +1182,9 @@
             <button class="bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-xs px-4 py-2 rounded-xl transition shrink-0">${prog.mastered ? 'Practice Again ➔' : 'Practice ➔'}</button>
           </div>
         `);
+        feedEl.off('click', '.practice-position-card').on('click', '.practice-position-card', function() {
+          openArena($(this).attr('data-position-id'));
+        });
 
         setTimeout(() => {
           if (!document.getElementById(`mini-board-${idx}`)) return;

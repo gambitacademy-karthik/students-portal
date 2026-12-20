@@ -145,8 +145,12 @@ window.addEventListener('load', function () {
     scanBoards();
   })();
 
+  if (window.parent && window.parent !== window) {
+    window.parent.postMessage({ type: 'GET_STUDENT' }, window.origin);
+  }
+
   function navigate(page) {
-    window.parent.postMessage({ type: 'REACT_PORTAL_NAVIGATE', page: page }, '*');
+    window.parent.postMessage({ type: 'REACT_PORTAL_NAVIGATE', page: page }, window.origin);
   }
   document.addEventListener('click', function (event) {
     var redirectButton = event.target.closest('[onclick*="window.top.location"]');
@@ -758,7 +762,7 @@ function App() {
         if (session && student) {
           event.source.postMessage(
             { type: 'RESTORE_STUDENT', student },
-            '*',
+            window.location.origin,
           )
         }
         return
@@ -786,7 +790,7 @@ function App() {
     if (activePageId !== 'hub') return
     frameRef.current?.contentWindow?.postMessage(
       { type: 'PORTAL_AVAILABLE_STUDENT_COUNT', count: availableStudentCount },
-      '*',
+      window.location.origin,
     )
   }, [activePageId, availableStudentCount])
 
@@ -825,7 +829,7 @@ function App() {
           if (activePageId === 'hub') {
             frameRef.current?.contentWindow?.postMessage(
               { type: 'PORTAL_AVAILABLE_STUDENT_COUNT', count: availableStudentCount },
-              '*',
+              window.location.origin,
             )
           }
         }}

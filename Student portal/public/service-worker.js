@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gambit-students-portal-v3'
+const CACHE_NAME = 'gambit-students-portal-v4'
 const APP_BASE_URL = new URL('./', self.location.href)
 const APP_SHELL_URL = APP_BASE_URL.href
 const BUILD_MANIFEST_URL = new URL('precache-manifest.json', APP_BASE_URL)
