@@ -112,6 +112,7 @@
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Student Portal
         </button>
         <span id="studies-cloud-badge" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">📚 15 Topics</span>
+        <span id="studies-live-status" title="Live updates from Supabase" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">⏳ Connecting</span>
         <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
       </div>
     </div>
@@ -321,6 +322,7 @@
         $('#auth-gate-modal').addClass('hidden').css('display', 'none');
         $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
         fetchCloudStudies();
+        startStudiesRealtime();
       }
     });
 
@@ -625,7 +627,86 @@
       } catch(e) {}
     }
 
-    async function fetchCloudStudies(silent = false) {
+    let studiesRealtimeChannel = null;
+    let studiesRealtimeRetryTimer = null;
+    let studiesRealtimeRetries = 0;
+    let studiesRefreshTimer = null;
+    let pendingStudiesRefresh = false;
+    let studiesDataSignature = null;
+
+    function setStudiesRealtimeStatus(status) {
+      const indicator = $('#studies-live-status');
+      indicator.removeClass('text-amber-400 bg-amber-500/10 border-amber-500/30 text-emerald-400 bg-emerald-500/10 border-emerald-500/20 text-rose-400 bg-rose-500/10 border-rose-500/20');
+      if (status === 'live') {
+        indicator.text('⚡ Live').addClass('text-emerald-400 bg-emerald-500/10 border-emerald-500/20');
+      } else if (status === 'offline') {
+        indicator.text('⚠️ Offline').addClass('text-rose-400 bg-rose-500/10 border-rose-500/20');
+      } else {
+        indicator.text('⏳ Connecting').addClass('text-amber-400 bg-amber-500/10 border-amber-500/30');
+      }
+    }
+
+    function buildStudiesSignature(rows) {
+      return JSON.stringify((rows || []).map(row => [row.id, row.title, row.category, row.chapter_number, row.tips || '', row.pgn_text || '']));
+    }
+
+    function requestStudiesRefresh() {
+      if (!supabaseClient) return;
+      // Never disturb a student who is solving a chapter; refresh once they return to the topics grid.
+      if (state.activeChapterIdx !== null) {
+        pendingStudiesRefresh = true;
+        return;
+      }
+      fetchCloudStudies(true);
+    }
+
+    function scheduleStudiesRefresh() {
+      if (studiesRefreshTimer) clearTimeout(studiesRefreshTimer);
+      studiesRefreshTimer = setTimeout(() => {
+        studiesRefreshTimer = null;
+        requestStudiesRefresh();
+      }, 250);
+    }
+
+    function startStudiesRealtime() {
+      if (!supabaseClient) {
+        setStudiesRealtimeStatus('offline');
+        return;
+      }
+      if (studiesRealtimeChannel) return;
+
+      setStudiesRealtimeStatus('connecting');
+      try {
+        studiesRealtimeChannel = supabaseClient
+          .channel('realtime:student_studies')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'studies' }, scheduleStudiesRefresh)
+          .subscribe((status, error) => {
+            if (status === 'SUBSCRIBED') {
+              studiesRealtimeRetries = 0;
+              setStudiesRealtimeStatus('live');
+              scheduleStudiesRefresh();
+            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
+              setStudiesRealtimeStatus('offline');
+              try { supabaseClient.removeChannel(studiesRealtimeChannel); } catch (e) {}
+              studiesRealtimeChannel = null;
+              console.warn('Studies Supabase Realtime subscription status:', status, error || '');
+              if (studiesRealtimeRetries < 3 && !studiesRealtimeRetryTimer) {
+                studiesRealtimeRetries += 1;
+                studiesRealtimeRetryTimer = setTimeout(() => {
+                  studiesRealtimeRetryTimer = null;
+                  startStudiesRealtime();
+                }, 5000);
+              }
+            }
+          });
+      } catch (error) {
+        setStudiesRealtimeStatus('offline');
+        studiesRealtimeChannel = null;
+        console.warn('Unable to start Studies Supabase Realtime:', error);
+      }
+    }
+
+    async function fetchCloudStudies(silent = false, force = false) {
       if (!supabaseClient) return;
       try {
         const { data, error } = await supabaseClient
@@ -634,6 +715,11 @@
           .order('chapter_number', { ascending: true, nullsFirst: false });
 
         if (!error && data) {
+          // Skip re-rendering when the live refresh returned identical content (e.g. focus/visibility refresh).
+          const signature = buildStudiesSignature(data);
+          if (!force && signature === studiesDataSignature) return;
+          studiesDataSignature = signature;
+
           const organized = { 1: {}, 2: {}, 3: {} };
           const dynamicChaptersByLvl = { 1: [], 2: [], 3: [] };
 
@@ -707,7 +793,7 @@
         return;
       }
       state.selectedLevel = lvl;
-      fetchCloudStudies(true);
+      fetchCloudStudies(true, true);
       updateStudyLevelTabs();
       [1, 2, 3].forEach(l => {
         if (l === lvl) $(`#studies-tab-level-${l}`).removeClass('text-slate-400').addClass('bg-amber-400 text-blue-950 shadow-md');
@@ -784,7 +870,12 @@
       state.activeChapterIdx = null;
       $('#study-practice-screen').addClass('hidden');
       $('#studies-grid-screen').removeClass('hidden');
-      renderStudiesGrid();
+      if (pendingStudiesRefresh) {
+        pendingStudiesRefresh = false;
+        fetchCloudStudies(true).then(() => renderStudiesGrid());
+      } else {
+        renderStudiesGrid();
+      }
     }
 
     function flipBoard() {
@@ -1016,7 +1107,18 @@
 
     $(document).ready(async () => {
       if (window.lucide) lucide.createIcons();
-      await fetchCloudStudies();
+      await fetchCloudStudies(false, true);
+      if (supabaseClient) {
+        try { await supabaseClient.auth.getSession(); } catch (e) {}
+      }
+      startStudiesRealtime();
+
+      // Fallback refresh in case the Realtime socket is unavailable: returning to the tab always re-checks Supabase.
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') requestStudiesRefresh();
+      });
+      window.addEventListener('focus', () => requestStudiesRefresh());
+      window.addEventListener('pageshow', () => requestStudiesRefresh());
 
       $('#popup-action-btn').on('click', dismissGenericPopup);
     });
