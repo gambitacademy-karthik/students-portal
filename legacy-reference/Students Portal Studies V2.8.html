@@ -362,9 +362,11 @@
       selectedLevel: 1,
       activeChapterIdx: null,
       chaptersList: [],
+      chaptersByLevel: { 1: [], 2: [], 3: [] },
       cloudStudies: { 1: {}, 2: {}, 3: {} },
       chapterTips: {},
       studiesProgress: {},
+      studiesProgressByStudyId: {},
       currentChapterSums: [],
       currentSumIdx: 0,
       studyGame: new Chess(),
@@ -618,22 +620,47 @@
       try {
         const { data, error } = await supabaseClient
           .from('student_study_activity')
-          .select('study_id, study_title, chapters_completed, total_chapters, status')
+          .select('id, study_id, study_title, chapters_completed, total_chapters, status')
           .eq('student_id', sId);
 
         state.studiesProgress = {};
+        state.studiesProgressByStudyId = {};
+        const staleRows = [];
         if (!error && data && data.length > 0) {
           data.forEach(row => {
             const levelMatch = String(row.study_id || '').match(/^lvl([1-3])_ch/i);
             const level = levelMatch ? Number(levelMatch[1]) : 1;
-            const total = row.total_chapters || 1;
-            const solved = row.chapters_completed || 0;
-            const isCompleted = (row.status === 'Completed') || (solved >= total && total > 0);
-            state.studiesProgress[studyProgressKey(level, row.study_title)] = { solved, total, status: row.status, isCompleted };
+            // The live curriculum (studies PGN) is the source of truth for how many sums a chapter has.
+            // Stored total_chapters/status can be stale if the chapter's PGN was edited after the student solved it.
+            const liveSums = getChapterSums(level, row.study_title);
+            const total = liveSums.length > 0 ? liveSums.length : (row.total_chapters || 1);
+            const rawSolved = row.chapters_completed || 0;
+            const solved = total > 0 ? Math.min(rawSolved, total) : rawSolved;
+            const storedCompleted = String(row.status || '').toLowerCase() === 'completed';
+            const isCompleted = storedCompleted || (solved >= total && total > 0);
+            const normalized = {
+              solved,
+              total,
+              status: isCompleted ? 'Completed' : (row.status || 'In Progress'),
+              isCompleted
+            };
+            state.studiesProgress[studyProgressKey(level, row.study_title)] = normalized;
+            if (row.study_id) state.studiesProgressByStudyId[String(row.study_id).toLowerCase()] = normalized;
+
+            if (row.id != null && (normalized.status !== row.status || Number(row.total_chapters || 0) !== total || Number(row.chapters_completed || 0) !== solved)) {
+              staleRows.push({ id: row.id, chapters_completed: solved, total_chapters: total, status: normalized.status });
+            }
           });
         }
         updateStudyLevelTabs();
         renderStudiesGrid();
+        if (staleRows.length > 0) {
+          // Self-heal stale progress rows so the stored totals/status match the live curriculum (and the Coach portal).
+          Promise.all(staleRows.map(item => supabaseClient
+            .from('student_study_activity')
+            .update({ chapters_completed: item.chapters_completed, total_chapters: item.total_chapters, status: item.status })
+            .eq('id', item.id))).catch(() => {});
+        }
       } catch(e) {}
     }
 
@@ -757,6 +784,7 @@
           });
 
           state.cloudStudies = organized;
+          state.chaptersByLevel = dynamicChaptersByLvl;
           state.chaptersList = dynamicChaptersByLvl[state.selectedLevel] || [];
           $('#studies-cloud-badge').text(`📚 ${state.chaptersList.length} Topics`);
           $('#topics-main-title').html(`<span>📚</span> ${state.chaptersList.length} Tactical Topics`);
@@ -772,14 +800,38 @@
       } catch(e) {}
     }
 
+    function getChapterProgress(level, chapterTitle, chapterIdx) {
+      const byTitle = state.studiesProgress[studyProgressKey(level, chapterTitle)];
+      if (byTitle) return byTitle;
+      // Fallback: activity rows are keyed by level + chapter position (lvlN_chM), which survives chapter renames.
+      if (chapterIdx !== undefined) {
+        return state.studiesProgressByStudyId[`lvl${level}_ch${chapterIdx + 1}`] || null;
+      }
+      return null;
+    }
+
+    function isChapterMastered(level, chapterTitle, chapterIdx) {
+      const progress = getChapterProgress(level, chapterTitle, chapterIdx);
+      if (!progress) return false;
+      if (progress.isCompleted === true) return true;
+      // Same rule the chapter grid uses: solving at least as many sums as the live chapter currently has counts as mastered.
+      const sums = getChapterSums(level, chapterTitle);
+      return sums.length > 0 && progress.solved >= sums.length;
+    }
+
     function isLevelUnlocked(level) {
       if (level === 1) return true;
       for (let previousLevel = 1; previousLevel < level; previousLevel++) {
-        const chapters = Object.keys(state.cloudStudies[previousLevel] || {});
-        if (chapters.length === 0 || !chapters.every((chapter) => {
-          const progress = state.studiesProgress[studyProgressKey(previousLevel, chapter)];
-          return progress && progress.isCompleted === true;
-        })) return false;
+        const chapters = (state.chaptersByLevel[previousLevel] && state.chaptersByLevel[previousLevel].length > 0)
+          ? state.chaptersByLevel[previousLevel]
+          : Object.keys(state.cloudStudies[previousLevel] || {});
+        if (chapters.length === 0) return false;
+        // Chapters whose PGN has not been uploaded yet (0 sums) have nothing to master and must not block the next level.
+        const masterableChapters = chapters
+          .map((chapter, idx) => ({ chapter, idx }))
+          .filter(({ chapter }) => getChapterSums(previousLevel, chapter).length > 0);
+        if (masterableChapters.length === 0) return false;
+        if (!masterableChapters.every(({ chapter, idx }) => isChapterMastered(previousLevel, chapter, idx))) return false;
       }
       return true;
     }
@@ -828,11 +880,11 @@
       }
 
       state.chaptersList.forEach((chapterName, idx) => {
-        const prog = state.studiesProgress[studyProgressKey(state.selectedLevel, chapterName)];
+        const prog = getChapterProgress(state.selectedLevel, chapterName, idx);
         const sums = getChapterSums(state.selectedLevel, chapterName);
         const totalSums = sums.length > 0 ? sums.length : (prog ? prog.total : 0);
         const solvedCount = prog ? prog.solved : 0;
-        const isCompleted = (prog && prog.isCompleted) || (solvedCount >= totalSums && totalSums > 0);
+        const isCompleted = isChapterMastered(state.selectedLevel, chapterName, idx);
 
         const borderStyle = isCompleted 
           ? 'border-emerald-500/50 bg-slate-900 cursor-pointer hover:border-emerald-400' 
@@ -840,7 +892,9 @@
 
         const badge = isCompleted 
           ? '<span class="text-[10px] bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-2 py-0.5 rounded-md font-mono font-bold">✓ Mastered</span>'
-          : `<span class="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-md font-mono font-bold">${solvedCount}/${totalSums} Solved</span>`;
+          : totalSums === 0
+            ? '<span class="text-[10px] bg-slate-500/20 text-slate-400 border border-slate-600/40 px-2 py-0.5 rounded-md font-mono font-bold">📭 No sums yet</span>'
+            : `<span class="text-[10px] bg-amber-400/20 text-amber-300 border border-amber-400/30 px-2 py-0.5 rounded-md font-mono font-bold">${solvedCount}/${totalSums} Solved</span>`;
 
         container.append(`
           <div onclick="openStudyPractice(${idx})" class="p-4 sm:p-5 rounded-3xl border ${borderStyle} transition flex flex-col justify-between shadow-xl">
@@ -858,8 +912,12 @@
     }
 
     function openStudyPractice(chapterIdx) {
-      state.activeChapterIdx = chapterIdx;
       const chapterTitle = state.chaptersList[chapterIdx];
+      if (getChapterSums(state.selectedLevel, chapterTitle).length === 0) {
+        showToast('📭 This chapter has no sums uploaded yet. Pick another chapter.', 'info');
+        return;
+      }
+      state.activeChapterIdx = chapterIdx;
       state.chapterHintsRemaining = 3;
       state.incorrectAttempts = 0;
 
@@ -869,7 +927,7 @@
       $('#study-practice-screen').removeClass('hidden');
 
       state.currentChapterSums = getChapterSums(state.selectedLevel, chapterTitle);
-      const prog = state.studiesProgress[studyProgressKey(state.selectedLevel, chapterTitle)];
+      const prog = getChapterProgress(state.selectedLevel, chapterTitle, chapterIdx);
       let startSumIdx = (prog && prog.solved > 0 && !prog.isCompleted) ? Math.min(prog.solved, state.currentChapterSums.length - 1) : 0;
       state.currentSumIdx = startSumIdx;
       loadStudySum(startSumIdx);
@@ -1099,6 +1157,7 @@
       const isChapterComplete = (newSolvedCount >= totalSums && totalSums > 0);
 
       state.studiesProgress[progressKey] = { solved: newSolvedCount, total: totalSums, status: isChapterComplete ? 'Completed' : 'In Progress', isCompleted: isChapterComplete };
+      state.studiesProgressByStudyId[`lvl${state.selectedLevel}_ch${state.activeChapterIdx + 1}`] = state.studiesProgress[progressKey];
       updateStudyLevelTabs();
       renderStudiesGrid();
       await syncStudyProgressToSupabase(state.activeChapterIdx, newSolvedCount, totalSums, isChapterComplete);
