@@ -205,10 +205,10 @@
     <section class="flex flex-col items-center w-full md:col-span-7 lg:col-span-8">
 
       <!-- Board Header Indicator -->
-      <div class="w-full max-w-[620px] flex justify-between items-center mb-2.5 bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-2xl shadow">
+      <div id="streak-board-header" class="w-full max-w-[620px] flex justify-between items-center mb-2.5 bg-slate-900 border border-slate-800 px-3.5 py-2.5 rounded-2xl shadow">
         <div class="flex items-center space-x-2">
-          <span id="turn-dot" class="w-3.5 h-3.5 rounded-full bg-white border border-slate-400"></span>
-          <span id="turn-indicator" class="text-xs font-bold text-slate-200">White to Move</span>
+          <span id="turn-dot" class="w-4 h-4 rounded-full bg-white border border-slate-400"></span>
+          <span id="turn-indicator" class="text-base sm:text-lg font-extrabold tracking-wide text-white">White to Move</span>
         </div>
         <div class="flex items-center gap-2">
           <span class="text-xs font-mono font-bold text-amber-400 flex items-center gap-1">
@@ -218,7 +218,7 @@
       </div>
 
       <!-- Board Frame with Coordinates -->
-      <div class="w-full max-w-[620px]">
+      <div id="streak-board-frame" class="w-full max-w-[620px]">
         <div class="board-coord-container">
           <div id="rank-labels" class="board-rank-labels">
             <span>8</span><span>7</span><span>6</span><span>5</span><span>4</span><span>3</span><span>2</span><span>1</span>
@@ -376,6 +376,7 @@
       currentPuzzleIdx: 0,
       allPuzzles: [],
       unplayedPool: [],
+      playedInRun: new Set(),
       game: new Chess(),
       board: null,
       moveIndex: 0,
@@ -596,14 +597,24 @@
       }
     }
 
+    function isFallbackPuzzle(puzzle) {
+      return !!puzzle && typeof puzzle.id === 'string' && puzzle.id.startsWith('fb');
+    }
+
     function applyStreakPuzzlePool(puzzles) {
       if (!Array.isArray(puzzles) || puzzles.length === 0) return false;
-      const currentPuzzleId = streakState.currentPuzzle && streakState.currentPuzzle.id;
+      const wasShowingFallback = isFallbackPuzzle(streakState.currentPuzzle);
       streakState.allPuzzles = puzzles;
-      streakState.unplayedPool = puzzles
-        .filter(puzzle => puzzle.id !== currentPuzzleId)
-        .sort(() => Math.random() - 0.5);
+      fillUnplayedPool();
       $('#pool-count-badge').text(`${puzzles.length} Tactics Loaded`);
+
+      // The live pool arrived after a built-in fallback tactic was already on screen:
+      // swap it for a real tactic while the run has not progressed yet.
+      if (wasShowingFallback && !puzzles.every(isFallbackPuzzle) && streakState.isRunActive
+        && streakState.moveIndex === 0 && streakState.currentStreak === 0 && streakState.solvedInRun === 0) {
+        streakState.currentPuzzle = null;
+        loadNextStreakPuzzle();
+      }
       return true;
     }
 
@@ -765,8 +776,31 @@
         }
       }
 
-      applyStreakPuzzlePool(initialPool || FALLBACK_STREAK_PUZZLES);
-      if (needsRefresh) scheduleStreakPuzzleRefresh(0);
+      if (initialPool) {
+        applyStreakPuzzlePool(initialPool);
+        if (needsRefresh) scheduleStreakPuzzleRefresh(0);
+        return;
+      }
+
+      // No usable cache (first visit, cleared storage or expired cache): fetch the live
+      // Supabase pool before starting the run so the first tactic is a real one instead
+      // of the same built-in fallback tactics on every visit.
+      try {
+        const livePuzzles = await fetchStreakPuzzlePool();
+        if (Array.isArray(livePuzzles) && livePuzzles.length > 0) {
+          applyStreakPuzzlePool(livePuzzles);
+          try {
+            await writeStreakPoolCache(livePuzzles);
+          } catch(error) {
+            console.warn('Unable to save the Puzzle Streak cache:', error);
+          }
+          return;
+        }
+      } catch(error) {
+        console.warn('Unable to load the live Puzzle Streak pool:', error);
+      }
+
+      applyStreakPuzzlePool(FALLBACK_STREAK_PUZZLES);
     }
 
     function startStreakRealtime(refreshOnSubscribe = true) {
@@ -797,11 +831,30 @@
     }
 
     // 4. RANDOM PUZZLE PICKER & STREAK LIFECYCLE
+    function shuffleArray(list) {
+      const copy = [...list];
+      for (let i = copy.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [copy[i], copy[j]] = [copy[j], copy[i]];
+      }
+      return copy;
+    }
+
+    function fillUnplayedPool() {
+      const currentId = streakState.currentPuzzle && streakState.currentPuzzle.id;
+      streakState.unplayedPool = shuffleArray(streakState.allPuzzles).filter(
+        puzzle => puzzle.id !== currentId && !streakState.playedInRun.has(puzzle.id)
+      );
+    }
+
     function pickNextRandomPuzzle() {
       if (streakState.unplayedPool.length === 0) {
-        streakState.unplayedPool = [...streakState.allPuzzles].sort(() => Math.random() - 0.5);
+        if (streakState.allPuzzles.length > 1) streakState.playedInRun = new Set();
+        fillUnplayedPool();
       }
-      return streakState.unplayedPool.pop();
+      const picked = streakState.unplayedPool.pop() || null;
+      if (picked) streakState.playedInRun.add(picked.id);
+      return picked;
     }
 
     function startNewStreakRun() {
@@ -809,6 +862,7 @@
       streakState.currentStreak = 0;
       streakState.solvedInRun = 0;
       streakState.isRunActive = true;
+      streakState.playedInRun = new Set();
       updateStreakHUD();
       loadNextStreakPuzzle();
     }
@@ -862,7 +916,53 @@
         streakState.board.position(p.fen, false);
       }
       clearSelection();
-      setTimeout(() => { if (streakState.board) streakState.board.resize(); }, 120);
+      setTimeout(() => {
+        fitStreakBoard();
+        if (streakState.board) streakState.board.resize();
+      }, 120);
+    }
+
+    // Auto-fit the board to the free screen space (bigger on large monitors, fully
+    // visible without scrolling on shorter laptop screens).
+    function fitStreakBoard() {
+      const frame = document.getElementById('streak-board-frame');
+      const header = document.getElementById('streak-board-header');
+      if (!frame) return;
+      const container = frame.querySelector('.board-coord-container');
+      if (!container) return;
+
+      // Below Tailwind's md breakpoint the sidebar stacks above the board; keep the
+      // plain fluid width there and only auto-fit on the side-by-side layouts.
+      if (window.innerWidth < 768) {
+        frame.style.maxWidth = '';
+        if (header) header.style.maxWidth = '';
+        return;
+      }
+
+      const styles = window.getComputedStyle(container);
+      const padX = (parseFloat(styles.paddingLeft) || 0) + (parseFloat(styles.paddingRight) || 0);
+      const padY = (parseFloat(styles.paddingTop) || 0) + (parseFloat(styles.paddingBottom) || 0);
+      const column = frame.parentElement;
+      const columnWidth = column ? column.clientWidth : frame.clientWidth;
+      const top = frame.getBoundingClientRect().top;
+      const viewportHeight = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+      const maxBoardByHeight = viewportHeight - top - 14 - padY;
+      const maxBoardByWidth = columnWidth - padX;
+      const applyWidth = (size) => {
+        const px = `${Math.min(columnWidth, size + padX)}px`;
+        if (frame.style.maxWidth !== px) frame.style.maxWidth = px;
+        if (header && header.style.maxWidth !== px) header.style.maxWidth = px;
+      };
+
+      let boardSize = Math.floor(Math.max(280, Math.min(maxBoardByWidth, maxBoardByHeight, 860)));
+      applyWidth(boardSize);
+      // If the page still scrolls a little (bottom padding etc.), trim the board by the overflow.
+      const overflow = document.documentElement.scrollHeight - window.innerHeight;
+      if (overflow > 0 && boardSize > 280) {
+        boardSize = Math.max(280, boardSize - overflow);
+        applyWidth(boardSize);
+      }
+      if (streakState.board) streakState.board.resize();
     }
 
     function flipBoard() {
@@ -1051,6 +1151,17 @@
     // 6. DOM INITIALIZATION
     $(document).ready(async () => {
       lucide.createIcons();
+
+      let streakFitTimer = null;
+      const scheduleStreakBoardFit = () => {
+        clearTimeout(streakFitTimer);
+        streakFitTimer = setTimeout(fitStreakBoard, 80);
+      };
+      window.addEventListener('resize', scheduleStreakBoardFit);
+      window.addEventListener('orientationchange', scheduleStreakBoardFit);
+      if (window.visualViewport) window.visualViewport.addEventListener('resize', scheduleStreakBoardFit);
+      [60, 200, 450].forEach(delay => setTimeout(fitStreakBoard, delay));
+
       await initializeStreakPuzzlePool();
       startStreakRealtime(false);
       startNewStreakRun();
