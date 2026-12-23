@@ -81,6 +81,23 @@
     }
     .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
 
+    #popup-card.popup-banner-large {
+      max-width: 430px !important;
+      padding: 1.75rem 1.9rem !important;
+    }
+    #popup-card.popup-banner-large #popup-icon-container {
+      width: 4rem; height: 4rem; font-size: 2rem; margin-bottom: 0.85rem;
+    }
+    #popup-card.popup-banner-large #popup-title {
+      font-size: 1.25rem; line-height: 1.35; margin-bottom: 0.65rem;
+    }
+    #popup-card.popup-banner-large #popup-desc {
+      font-size: 0.95rem; line-height: 1.65; margin-bottom: 1.25rem;
+    }
+    #popup-card.popup-banner-large #popup-action-btn {
+      font-size: 0.95rem; padding-top: 0.85rem; padding-bottom: 0.85rem;
+    }
+
     @keyframes pulseGlow {
       0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
       50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
@@ -172,7 +189,7 @@
 
           <!-- POPUP OVERLAY -->
           <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/85 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4 rounded-3xl">
-            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-7 shadow-2xl text-center max-w-[320px] w-full animate-pop-in relative">
+            <div id="popup-card" class="bg-slate-900 border border-slate-700 rounded-3xl p-5 sm:p-7 shadow-2xl text-center max-w-[320px] w-full animate-pop-in relative">
               <div id="popup-icon-container" class="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-2.5 shadow-lg">✓</div>
               <h3 id="popup-title" class="text-sm sm:text-base font-extrabold text-white tracking-wide mb-1">Great Job!</h3>
               <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4 leading-relaxed">Loading next puzzle...</p>
@@ -310,6 +327,7 @@
         } catch(e) {}
         $('#auth-gate-modal').addClass('hidden').css('display', 'none');
         $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+        loadPuzzleStrikeState();
         syncStudentData(true);
       }
     });
@@ -366,8 +384,11 @@
       studentProgress: {},
       stats: { streak: 0, solved: 0, rating: 1200, batchesCompleted: 0, totalLogins: 1 },
       incorrectAttempts: 0,
+      puzzleMistakeCounts: {},
+      puzzlePendingRestartDay: null,
       batchHintsRemaining: 3,
       currentPopupCallback: null,
+      popupAutoDismissTimer: null,
       activityChannel: null,
       puzzlesChannel: null,
       puzzlesRefreshTimer: null,
@@ -393,7 +414,12 @@
       setTimeout(() => toast.fadeOut(300, () => toast.remove()), 2500);
     }
 
-    function showGenericPopup(iconHTML, title, desc, iconBgClass, buttonText = null, callback = null) {
+    function showGenericPopup(iconHTML, title, desc, iconBgClass, buttonText = null, callback = null, largeBanner = false) {
+      if (state.popupAutoDismissTimer) {
+        clearTimeout(state.popupAutoDismissTimer);
+        state.popupAutoDismissTimer = null;
+      }
+      $('#popup-card').toggleClass('popup-banner-large', !!largeBanner);
       $('#popup-icon-container').html(iconHTML).attr('class', `w-14 h-14 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-2.5 shadow-lg ${iconBgClass}`);
       $('#popup-title').text(title);
       $('#popup-desc').text(desc);
@@ -408,12 +434,106 @@
         clearTimeout(state.variationPopupTimer);
         state.variationPopupTimer = null;
       }
+      if (state.popupAutoDismissTimer) {
+        clearTimeout(state.popupAutoDismissTimer);
+        state.popupAutoDismissTimer = null;
+      }
       $('#board-popup-overlay').addClass('hidden').css('display', 'none');
       if (typeof state.currentPopupCallback === 'function') {
         const cb = state.currentPopupCallback;
         state.currentPopupCallback = null;
         cb();
       }
+    }
+
+    const PUZZLE_STRIKE_STORAGE_PREFIX = 'gambit_puzzle_mistakes_v1';
+
+    function getPuzzleStorageKey() {
+      const studentId = currentStudent && (currentStudent.student_id || currentStudent.id)
+        ? String(currentStudent.student_id || currentStudent.id).trim()
+        : '';
+      return studentId ? `${PUZZLE_STRIKE_STORAGE_PREFIX}:${studentId}` : '';
+    }
+
+    function loadPuzzleStrikeState() {
+      state.puzzleMistakeCounts = {};
+      state.puzzlePendingRestartDay = null;
+      const key = getPuzzleStorageKey();
+      if (!key) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.counts && typeof parsed.counts === 'object') {
+          state.puzzleMistakeCounts = parsed.counts;
+        }
+        const pendingDay = Number(parsed && parsed.pendingRestartDay);
+        if (Number.isInteger(pendingDay) && pendingDay > 0) {
+          state.puzzlePendingRestartDay = pendingDay;
+        }
+      } catch (e) {}
+    }
+
+    function savePuzzleStrikeState() {
+      const key = getPuzzleStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          counts: state.puzzleMistakeCounts,
+          pendingRestartDay: state.puzzlePendingRestartDay
+        }));
+      } catch (e) {}
+    }
+
+    function getPuzzleMistakeCount(puzzleId) {
+      const count = Number(state.puzzleMistakeCounts[puzzleId]);
+      return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+    }
+
+    function setPuzzleMistakeCount(puzzleId, count) {
+      if (!puzzleId) return;
+      if (count > 0) state.puzzleMistakeCounts[puzzleId] = Math.floor(count);
+      else delete state.puzzleMistakeCounts[puzzleId];
+      savePuzzleStrikeState();
+    }
+
+    // One line allows 3 mistakes (the 3rd restarts). Two lines allow 5 (the 6th restarts),
+    // and each further variation adds one more allowed mistake.
+    function getPuzzleMistakeResetLimit(puzzle) {
+      const variationCount = puzzle && Array.isArray(puzzle.lines) && puzzle.lines.length > 0
+        ? puzzle.lines.length
+        : 1;
+      return variationCount <= 1 ? 3 : variationCount + 4;
+    }
+
+    function clearPuzzleMistakeCountsForBatch(day) {
+      const start = (day - 1) * state.dailyBatchSize;
+      const batch = state.allCloudPuzzles.slice(start, start + state.dailyBatchSize);
+      batch.forEach(p => { delete state.puzzleMistakeCounts[p.id]; });
+      savePuzzleStrikeState();
+    }
+
+    async function restartCurrentPuzzleBatch() {
+      const day = state.currentDay;
+      const start = (day - 1) * state.dailyBatchSize;
+      const batch = state.allCloudPuzzles.slice(start, start + state.dailyBatchSize);
+      const batchCompleted = batch.length > 0 && batch.every(p => state.studentProgress[p.id]);
+
+      clearPuzzleMistakeCountsForBatch(day);
+      state.puzzlePendingRestartDay = day;
+      savePuzzleStrikeState();
+
+      if (!batchCompleted) {
+        batch.forEach(p => { delete state.studentProgress[p.id]; });
+        state.stats.solved = Object.keys(state.studentProgress).length;
+        state.stats.batchesCompleted = Math.floor(state.stats.solved / state.dailyBatchSize);
+        updateStatsUI();
+        renderDaysList();
+        await saveActivityToSupabase();
+      }
+
+      state.isTransitioning = false;
+      selectDripDay(day, 0);
     }
 
     function cleanSan(s) {
@@ -989,6 +1109,7 @@
     }
 
     async function initArenaData() {
+      loadPuzzleStrikeState();
       try {
         const puzzles = await loadPuzzlesFromSupabase();
         if (puzzles.length > 0) {
@@ -1014,6 +1135,18 @@
     function autoResumeProgress() {
       const total = state.allCloudPuzzles.length;
       if (total === 0) return;
+
+      const pendingDay = state.puzzlePendingRestartDay;
+      if (pendingDay && pendingDay >= 1) {
+        const start = (pendingDay - 1) * state.dailyBatchSize;
+        if (start < total) {
+          selectDripDay(pendingDay, 0);
+          return;
+        }
+        state.puzzlePendingRestartDay = null;
+        savePuzzleStrikeState();
+      }
+
       let target = state.allCloudPuzzles.findIndex(p => !state.studentProgress[p.id]);
       if (target === -1) target = Math.max(0, total - 1);
 
@@ -1126,12 +1259,12 @@
       if (idx < 0) idx = state.filteredPuzzles.length - 1;
 
       clearSelection();
-      state.incorrectAttempts = 0;
-      updateHintBadge();
       dismissGenericPopup();
 
       state.currentIndex = idx;
       const p = state.filteredPuzzles[idx];
+      state.incorrectAttempts = getPuzzleMistakeCount(p.id);
+      updateHintBadge();
       state.currentSumVariations = (p.lines && p.lines.length > 0) ? p.lines : [p.solution || []];
       state.solvedVariationIndices = new Set();
 
@@ -1140,7 +1273,6 @@
 
     function resetPuzzleToStart() {
       state.moveIndex = 0;
-      state.incorrectAttempts = 0;
       state.isWaitingForOpponent = false;
       if (state.variationPopupTimer) {
         clearTimeout(state.variationPopupTimer);
@@ -1260,16 +1392,55 @@
       if (matchingVarIndices.length === 0) {
         state.game.undo();
         state.incorrectAttempts++;
+        const currentPuzzle = state.filteredPuzzles[state.currentIndex];
+        setPuzzleMistakeCount(currentPuzzle && currentPuzzle.id, state.incorrectAttempts);
         state.stats.rating = Math.max(100, state.stats.rating - 1);
         updateStatsUI();
         updateHintBadge();
 
-        if (state.incorrectAttempts > 5) {
-          showGenericPopup('👨‍🏫', 'Struggling with this sum?', 'Review your tactical calculation or take a hint.', 'bg-amber-400 text-blue-950', 'Got it');
+        const resetLimit = getPuzzleMistakeResetLimit(currentPuzzle);
+        const remainingMistakes = Math.max(0, resetLimit - state.incorrectAttempts);
+        const batchStartOverall = ((state.currentDay - 1) * state.dailyBatchSize) + 1;
+
+        if (state.incorrectAttempts >= resetLimit) {
+          showGenericPopup(
+            '↺',
+            'Batch restarted',
+            `You made ${state.incorrectAttempts} wrong moves on this sum, so Batch ${state.currentDay} will start again from Sum #1 (overall #${batchStartOverall}).`,
+            'bg-rose-500 text-white',
+            'OK',
+            () => restartCurrentPuzzleBatch(),
+            true
+          );
+        } else if (state.incorrectAttempts === 2) {
+          const remainingText = remainingMistakes === 1 ? 'one more mistake left' : `${remainingMistakes} mistakes until restart`;
+          const moveText = remainingMistakes === 1 ? '1 more wrong move' : `${remainingMistakes} more wrong moves`;
+          showGenericPopup(
+            '💡',
+            `Hint unlocked — ${remainingText}`,
+            `You can use the Hint button now. If you make ${moveText} on this sum, Batch ${state.currentDay} will restart from the beginning (Sum #1 / overall #${batchStartOverall}).`,
+            'bg-amber-400 text-blue-950',
+            'OK',
+            null,
+            true
+          );
+        } else if (remainingMistakes === 1) {
+          showGenericPopup(
+            '⚠️',
+            'One more mistake left',
+            `If you make 1 more wrong move on this sum, Batch ${state.currentDay} will restart from the beginning (Sum #1 / overall #${batchStartOverall}).`,
+            'bg-amber-500 text-blue-950',
+            'OK',
+            null,
+            true
+          );
         } else {
           const err = errorMessages[Math.floor(Math.random() * errorMessages.length)];
           showGenericPopup('✕', err, '-1 Point! Keep calculating...', 'bg-rose-500 text-white');
-          setTimeout(() => { if (state.incorrectAttempts <= 5) dismissGenericPopup(); }, 1200);
+          state.popupAutoDismissTimer = setTimeout(() => {
+            state.popupAutoDismissTimer = null;
+            dismissGenericPopup();
+          }, 1200);
         }
 
         $('#status-message').text('❌ Incorrect move! Try again.').removeClass('text-emerald-400').addClass('text-rose-400');
@@ -1360,6 +1531,11 @@
     function onPuzzleSolved() {
       state.isTransitioning = true;
       const currentP = state.filteredPuzzles[state.currentIndex];
+      setPuzzleMistakeCount(currentP.id, 0);
+      if (state.puzzlePendingRestartDay === state.currentDay) {
+        state.puzzlePendingRestartDay = null;
+        savePuzzleStrikeState();
+      }
       if (!state.studentProgress[currentP.id]) {
         state.stats.streak++;
         state.stats.rating += 2;
@@ -1432,7 +1608,7 @@
 
     function giveHint() {
       if (state.incorrectAttempts < 2) {
-        showGenericPopup('💡', 'Hint Locked', 'Please try solving the puzzle first! (Hint unlocks after 2 attempts)', 'bg-amber-400 text-blue-950', 'Got it');
+        showGenericPopup('💡', 'Hint Locked', 'Solve this sum first. The hint will unlock after 2 mistakes on this sum.', 'bg-amber-400 text-blue-950', 'OK');
         return;
       }
       if (state.batchHintsRemaining <= 0) {

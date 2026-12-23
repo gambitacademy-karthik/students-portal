@@ -79,6 +79,29 @@
       100% { transform: scale(1); opacity: 1; }
     }
     .animate-pop-in { animation: popIn 0.22s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards; }
+
+    #popup-card.popup-banner-large {
+      max-width: 430px !important;
+      padding: 1.75rem 1.9rem !important;
+    }
+    #popup-card.popup-banner-large #popup-icon-container {
+      width: 4rem; height: 4rem; font-size: 2rem; margin-bottom: 0.85rem;
+    }
+    #popup-card.popup-banner-large #popup-title {
+      font-size: 1.25rem; line-height: 1.35; margin-bottom: 0.65rem;
+    }
+    #popup-card.popup-banner-large #popup-desc {
+      font-size: 0.95rem; line-height: 1.65; margin-bottom: 1.25rem;
+    }
+    #popup-card.popup-banner-large #popup-action-btn {
+      font-size: 0.95rem; padding-top: 0.85rem; padding-bottom: 0.85rem;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.7); }
+      50% { box-shadow: 0 0 0 8px rgba(245, 158, 11, 0); }
+    }
+    .hint-glowing { animation: pulseGlow 1.5s infinite; border-color: #f59e0b !important; }
   </style>
 </head>
 <body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white bg-[#050811]">
@@ -111,7 +134,7 @@
         <button onclick="navTo('hub')" class="bg-slate-800 hover:bg-slate-700 text-amber-400 border border-slate-700 px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 transition active:scale-95 shadow">
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Student Portal
         </button>
-        <span id="studies-cloud-badge" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">📚 15 Topics</span>
+        <span id="studies-cloud-badge" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">📚 Loading...</span>
         <span id="studies-live-status" title="Live updates from Supabase" class="px-2.5 py-1 bg-amber-500/10 border border-amber-500/30 text-amber-400 rounded-lg text-xs font-mono font-bold">⏳ Connecting</span>
         <button onclick="logoutStudent()" class="bg-slate-800 hover:bg-rose-950/60 text-slate-300 hover:text-rose-300 border border-slate-700 px-2.5 py-1.5 rounded-xl text-xs font-semibold transition">🚪 Logout</button>
       </div>
@@ -123,7 +146,7 @@
     <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 mb-6 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-3xl shadow-xl">
       <div>
         <h2 id="topics-main-title" class="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
-          <span>📚</span> 15 Tactical Topics
+          <span>📚</span> Loading Topics...
         </h2>
         <p class="text-xs text-slate-400 mt-1">Complete chapters sequentially to unlock advanced levels!</p>
       </div>
@@ -183,7 +206,7 @@
           </div>
 
           <div id="board-popup-overlay" class="absolute inset-0 bg-slate-950/80 backdrop-blur-[2px] z-40 hidden items-center justify-center p-4 rounded-3xl" style="display: none;">
-            <div class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl text-center max-w-[340px] w-full animate-pop-in relative">
+            <div id="popup-card" class="bg-slate-900 border border-slate-700 rounded-3xl p-6 sm:p-7 shadow-2xl text-center max-w-[340px] w-full animate-pop-in relative">
               <div id="popup-icon-container" class="w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg">✓</div>
               <h3 id="popup-title" class="text-base sm:text-lg font-extrabold text-white tracking-wide mb-1.5">Great Job!</h3>
               <p id="popup-desc" class="text-xs text-slate-300 font-medium mb-4 leading-relaxed">Loading next sum...</p>
@@ -322,6 +345,7 @@
         } catch(e) {}
         $('#auth-gate-modal').addClass('hidden').css('display', 'none');
         $('#student-name-header').text(`${currentStudent.f_name || ''} ${currentStudent.l_name || ''}`.trim() || 'Student');
+        loadStudyStrikeState();
         fetchCloudStudies();
         startStudiesRealtime();
       }
@@ -381,8 +405,11 @@
       activeCandidateVariations: [],
       activeVariationIdx: 0,
       incorrectAttempts: 0,
+      studyMistakeCounts: {},
+      studyPendingRestartChapters: {},
       chapterHintsRemaining: 3,
-      currentPopupCallback: null
+      currentPopupCallback: null,
+      popupAutoDismissTimer: null
     };
 
     function normalizeTitle(s) { return (s || '').toLowerCase().replace(/[_\s-]+/g, ' ').trim(); }
@@ -539,7 +566,12 @@
       setTimeout(() => toast.fadeOut(250, () => toast.remove()), 2500);
     }
 
-    function showGenericPopup(iconHTML, title, desc, iconBgClass, buttonText = null, callback = null) {
+    function showGenericPopup(iconHTML, title, desc, iconBgClass, buttonText = null, callback = null, largeBanner = false) {
+      if (state.popupAutoDismissTimer) {
+        clearTimeout(state.popupAutoDismissTimer);
+        state.popupAutoDismissTimer = null;
+      }
+      $('#popup-card').toggleClass('popup-banner-large', !!largeBanner);
       $('#popup-icon-container').html(iconHTML).attr('class', `w-16 h-16 rounded-2xl flex items-center justify-center text-3xl font-black mx-auto mb-3 shadow-lg ${iconBgClass}`);
       $('#popup-title').text(title);
       $('#popup-desc').text(desc);
@@ -550,12 +582,114 @@
     }
 
     function dismissGenericPopup() {
+      if (state.popupAutoDismissTimer) {
+        clearTimeout(state.popupAutoDismissTimer);
+        state.popupAutoDismissTimer = null;
+      }
       $('#board-popup-overlay').addClass('hidden').css('display', 'none');
       if (typeof state.currentPopupCallback === 'function') {
         const cb = state.currentPopupCallback;
         state.currentPopupCallback = null;
         cb();
       }
+    }
+
+    const STUDY_STRIKE_STORAGE_PREFIX = 'gambit_study_mistakes_v1';
+
+    function getStudyStorageKey() {
+      const studentId = ACTIVE_STUDENT_ID();
+      return studentId ? `${STUDY_STRIKE_STORAGE_PREFIX}:${studentId}` : '';
+    }
+
+    function loadStudyStrikeState() {
+      state.studyMistakeCounts = {};
+      state.studyPendingRestartChapters = {};
+      const key = getStudyStorageKey();
+      if (!key) return;
+      try {
+        const raw = localStorage.getItem(key);
+        if (!raw) return;
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.counts && typeof parsed.counts === 'object') {
+          state.studyMistakeCounts = parsed.counts;
+        }
+        if (parsed && parsed.pendingRestarts && typeof parsed.pendingRestarts === 'object') {
+          state.studyPendingRestartChapters = parsed.pendingRestarts;
+        }
+      } catch (e) {}
+    }
+
+    function saveStudyStrikeState() {
+      const key = getStudyStorageKey();
+      if (!key) return;
+      try {
+        localStorage.setItem(key, JSON.stringify({
+          counts: state.studyMistakeCounts,
+          pendingRestarts: state.studyPendingRestartChapters
+        }));
+      } catch (e) {}
+    }
+
+    function getStudySumMistakeCount(chapterKey, sumIdx) {
+      const chapterCounts = state.studyMistakeCounts[chapterKey];
+      if (!chapterCounts) return 0;
+      const count = Number(chapterCounts[sumIdx]);
+      return Number.isFinite(count) && count > 0 ? Math.floor(count) : 0;
+    }
+
+    function setStudySumMistakeCount(chapterKey, sumIdx, count) {
+      if (!chapterKey) return;
+      if (count > 0) {
+        if (!state.studyMistakeCounts[chapterKey]) state.studyMistakeCounts[chapterKey] = {};
+        state.studyMistakeCounts[chapterKey][sumIdx] = Math.floor(count);
+      } else if (state.studyMistakeCounts[chapterKey]) {
+        delete state.studyMistakeCounts[chapterKey][sumIdx];
+        if (Object.keys(state.studyMistakeCounts[chapterKey]).length === 0) {
+          delete state.studyMistakeCounts[chapterKey];
+        }
+      }
+      saveStudyStrikeState();
+    }
+
+    function clearStudyChapterMistakes(chapterKey) {
+      delete state.studyMistakeCounts[chapterKey];
+      saveStudyStrikeState();
+    }
+
+    // One line allows 3 mistakes (the 3rd restarts). Two lines allow 5 (the 6th restarts),
+    // and each further variation adds one more allowed mistake.
+    function getStudyMistakeResetLimit(sum) {
+      const variationCount = sum && Array.isArray(sum.lines) && sum.lines.length > 0
+        ? sum.lines.length
+        : 1;
+      return variationCount <= 1 ? 3 : variationCount + 4;
+    }
+
+    async function restartCurrentStudyChapter() {
+      const chapterIdx = state.activeChapterIdx;
+      const chapterTitle = chapterIdx !== null ? (state.chaptersList[chapterIdx] || '') : '';
+      const chapterKey = studyProgressKey(state.selectedLevel, chapterTitle);
+      const studyId = chapterIdx !== null ? `lvl${state.selectedLevel}_ch${chapterIdx + 1}` : '';
+      const totalSums = state.currentChapterSums.length;
+      const progress = getChapterProgress(state.selectedLevel, chapterTitle, chapterIdx);
+      const chapterCompleted = !!(progress && progress.isCompleted);
+
+      clearStudyChapterMistakes(chapterKey);
+      state.studyPendingRestartChapters[chapterKey] = true;
+      saveStudyStrikeState();
+
+      if (!chapterCompleted && chapterIdx !== null) {
+        const resetProgress = { solved: 0, total: totalSums, status: 'In Progress', isCompleted: false };
+        state.studiesProgress[chapterKey] = resetProgress;
+        state.studiesProgressByStudyId[studyId] = resetProgress;
+        updateStudyLevelTabs();
+        renderStudiesGrid();
+        await syncStudyProgressToSupabase(chapterIdx, 0, totalSums, false, true);
+      }
+
+      state.chapterHintsRemaining = 3;
+      updateStudyHintBadge();
+      loadStudySum(0);
     }
 
     function renderTipsHtml(rawTips) {
@@ -570,7 +704,7 @@
       `).join('');
     }
 
-    async function syncStudyProgressToSupabase(chapterIdx, solvedCount, totalSums, isComplete) {
+    async function syncStudyProgressToSupabase(chapterIdx, solvedCount, totalSums, isComplete, allowDecrease = false) {
       const sId = ACTIVE_STUDENT_ID();
       if (!supabaseClient || !sId) return;
       const chapterTitle = state.chaptersList[chapterIdx];
@@ -590,7 +724,7 @@
           await supabaseClient
             .from('student_study_activity')
             .update({
-              chapters_completed: Math.max(existing[0].chapters_completed || 0, solvedCount),
+              chapters_completed: allowDecrease ? solvedCount : Math.max(existing[0].chapters_completed || 0, solvedCount),
               total_chapters: totalSums,
               status: isComplete ? 'Completed' : 'In Progress',
               last_studied_at: now
@@ -919,7 +1053,6 @@
       }
       state.activeChapterIdx = chapterIdx;
       state.chapterHintsRemaining = 3;
-      state.incorrectAttempts = 0;
 
       $('#study-active-chapter-title').text(chapterTitle);
       $('#study-level-badge').text(`Level ${state.selectedLevel}`);
@@ -928,7 +1061,9 @@
 
       state.currentChapterSums = getChapterSums(state.selectedLevel, chapterTitle);
       const prog = getChapterProgress(state.selectedLevel, chapterTitle, chapterIdx);
+      const chapterKey = studyProgressKey(state.selectedLevel, chapterTitle);
       let startSumIdx = (prog && prog.solved > 0 && !prog.isCompleted) ? Math.min(prog.solved, state.currentChapterSums.length - 1) : 0;
+      if (state.studyPendingRestartChapters[chapterKey]) startSumIdx = 0;
       state.currentSumIdx = startSumIdx;
       loadStudySum(startSumIdx);
       if (window.lucide) lucide.createIcons();
@@ -964,10 +1099,26 @@
       if (state.studyBoard) state.studyBoard.clearSelection();
     }
 
-    function giveHint() {
-      if (state.chapterHintsRemaining <= 0) return;
-      state.chapterHintsRemaining--;
+    function updateStudyHintBadge() {
       $('#hints-left-badge').text(`💡 Hints: ${state.chapterHintsRemaining}/3`);
+      if (state.incorrectAttempts >= 2 && state.chapterHintsRemaining > 0) {
+        $('#hint-btn').addClass('hint-glowing');
+      } else {
+        $('#hint-btn').removeClass('hint-glowing');
+      }
+    }
+
+    function giveHint() {
+      if (state.incorrectAttempts < 2) {
+        showGenericPopup('💡', 'Hint Locked', 'Solve this sum first. The hint will unlock after 2 mistakes on this sum.', 'bg-amber-400 text-blue-950', 'OK');
+        return;
+      }
+      if (state.chapterHintsRemaining <= 0) {
+        showGenericPopup('💡', 'No Hints Left', 'You have used all 3 hints for this chapter!', 'bg-slate-700 text-white', 'OK');
+        return;
+      }
+      state.chapterHintsRemaining--;
+      updateStudyHintBadge();
       const expected = state.solutionMoves && state.solutionMoves[state.moveIndex];
       if (expected) {
         const moves = state.studyGame.moves({ verbose: true });
@@ -998,9 +1149,11 @@
       state.currentSumVariations = (sum.lines && sum.lines.length > 0) ? sum.lines : [sum.solution || []];
       state.solvedVariationIndices = new Set();
       state.activeVariationIdx = 0;
-      state.incorrectAttempts = 0;
 
       const chapterTitle = state.chaptersList[state.activeChapterIdx] || 'Topic Guide';
+      const chapterKey = studyProgressKey(state.selectedLevel, chapterTitle);
+      state.incorrectAttempts = getStudySumMistakeCount(chapterKey, idx);
+      updateStudyHintBadge();
       const normKey = normalizeTitle(chapterTitle);
       const tipsText = state.chapterTips[`${state.selectedLevel}_${normKey}`] || state.chapterTips[normKey] || '';
       
@@ -1012,7 +1165,6 @@
 
     function resetStudySumToStart() {
       state.moveIndex = 0;
-      state.incorrectAttempts = 0;
       clearSelection();
 
       const sum = state.currentChapterSums[state.currentSumIdx];
@@ -1101,8 +1253,55 @@
       if (matchingVarIndices.length === 0) {
         state.studyGame.undo();
         state.incorrectAttempts++;
-        showGenericPopup('✕', errorMessages[Math.floor(Math.random() * errorMessages.length)], 'Try calculating another move...', 'bg-rose-500 text-white');
-        setTimeout(() => { if (state.incorrectAttempts <= 5) dismissGenericPopup(); }, 1200);
+        const currentSumData = state.currentChapterSums[state.currentSumIdx];
+        const chapterTitle = state.chaptersList[state.activeChapterIdx] || '';
+        const chapterKey = studyProgressKey(state.selectedLevel, chapterTitle);
+        setStudySumMistakeCount(chapterKey, state.currentSumIdx, state.incorrectAttempts);
+        updateStudyHintBadge();
+
+        const resetLimit = getStudyMistakeResetLimit(currentSumData || { lines: state.currentSumVariations });
+        const remainingMistakes = Math.max(0, resetLimit - state.incorrectAttempts);
+
+        if (state.incorrectAttempts >= resetLimit) {
+          showGenericPopup(
+            '↺',
+            'Chapter restarted',
+            `You made ${state.incorrectAttempts} wrong moves on this sum, so "${chapterTitle}" will start again from Sum #1.`,
+            'bg-rose-500 text-white',
+            'OK',
+            () => restartCurrentStudyChapter(),
+            true
+          );
+        } else if (state.incorrectAttempts === 2) {
+          const remainingText = remainingMistakes === 1 ? 'one more mistake left' : `${remainingMistakes} mistakes until restart`;
+          const moveText = remainingMistakes === 1 ? '1 more wrong move' : `${remainingMistakes} more wrong moves`;
+          showGenericPopup(
+            '💡',
+            `Hint unlocked — ${remainingText}`,
+            `You can use the Hint button now. If you make ${moveText} on this sum, this chapter will restart from Sum #1.`,
+            'bg-amber-400 text-blue-950',
+            'OK',
+            null,
+            true
+          );
+        } else if (remainingMistakes === 1) {
+          showGenericPopup(
+            '⚠️',
+            'One more mistake left',
+            'If you make 1 more wrong move on this sum, this chapter will restart from Sum #1.',
+            'bg-amber-500 text-blue-950',
+            'OK',
+            null,
+            true
+          );
+        } else {
+          showGenericPopup('✕', errorMessages[Math.floor(Math.random() * errorMessages.length)], 'Try calculating another move...', 'bg-rose-500 text-white');
+          state.popupAutoDismissTimer = setTimeout(() => {
+            state.popupAutoDismissTimer = null;
+            dismissGenericPopup();
+          }, 1200);
+        }
+
         $('#study-status-msg').text('❌ Incorrect move! Try again.').removeClass('text-emerald-400').addClass('text-rose-400');
         if (state.studyBoard) state.studyBoard.position(state.studyGame.fen(), false);
         return 'snapback';
@@ -1151,6 +1350,11 @@
     async function onSumFullySolved() {
       const currentChapterTitle = state.chaptersList[state.activeChapterIdx];
       const progressKey = studyProgressKey(state.selectedLevel, currentChapterTitle);
+      setStudySumMistakeCount(progressKey, state.currentSumIdx, 0);
+      if (state.studyPendingRestartChapters[progressKey]) {
+        delete state.studyPendingRestartChapters[progressKey];
+        saveStudyStrikeState();
+      }
       const prevSolved = state.studiesProgress[progressKey] ? state.studiesProgress[progressKey].solved : 0;
       const newSolvedCount = Math.max(prevSolved, state.currentSumIdx + 1);
       const totalSums = state.currentChapterSums.length;
@@ -1176,6 +1380,7 @@
 
     $(document).ready(async () => {
       if (window.lucide) lucide.createIcons();
+      loadStudyStrikeState();
       await fetchCloudStudies(false, true);
       if (supabaseClient) {
         try { await supabaseClient.auth.getSession(); } catch (e) {}
