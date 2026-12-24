@@ -865,7 +865,17 @@ if (import.meta.env.PROD && 'serviceWorker' in navigator) {
       const appBase = new URL(import.meta.env.BASE_URL, document.baseURI)
       const workerUrl = new URL('service-worker.js', appBase)
       navigator.serviceWorker
-        .register(workerUrl.href, { scope: appBase.pathname })
+        .register(workerUrl.href, { scope: appBase.pathname, updateViaCache: 'none' })
+        .then((registration) => {
+          const checkForUpdate = () => {
+            if (!navigator.onLine) return
+            registration.update().catch(() => {})
+          }
+          document.addEventListener('visibilitychange', () => {
+            if (document.visibilityState === 'visible') checkForUpdate()
+          })
+          window.addEventListener('online', checkForUpdate)
+        })
         .catch((error) => {
           console.error('Unable to register the student portal service worker', error)
         })

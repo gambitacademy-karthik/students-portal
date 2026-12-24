@@ -1,4 +1,5 @@
-const CACHE_NAME = 'gambit-students-portal-v4'
+const CACHE_NAME = 'gambit-students-portal-v5'
+const CACHE_PREFIX = 'gambit-students-portal-'
 const APP_BASE_URL = new URL('./', self.location.href)
 const APP_SHELL_URL = APP_BASE_URL.href
 const BUILD_MANIFEST_URL = new URL('precache-manifest.json', APP_BASE_URL)
@@ -47,7 +48,15 @@ self.addEventListener('install', (event) => {
         ...Array.from(assets, (file) => new URL(file, APP_BASE_URL).href),
       ]
       const cache = await caches.open(CACHE_NAME)
-      await cache.addAll([...new Set(urls)])
+      await Promise.all(
+        [...new Set(urls)].map(async (url) => {
+          const precacheResponse = await fetch(new Request(url, { cache: 'no-store' }))
+          if (!precacheResponse.ok) {
+            throw new Error(`Unable to precache ${url}: ${precacheResponse.status}`)
+          }
+          await cache.put(url, precacheResponse)
+        }),
+      )
       await self.skipWaiting()
     })(),
   )
@@ -57,12 +66,27 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const cacheNames = await caches.keys()
-      await Promise.all(
-        cacheNames
-          .filter((name) => name.startsWith('gambit-students-portal-') && name !== CACHE_NAME)
-          .map((name) => caches.delete(name)),
+      const previousAppCacheNames = cacheNames.filter(
+        (name) => name.startsWith(CACHE_PREFIX) && name !== CACHE_NAME,
       )
+      const hadPreviousAppCache = previousAppCacheNames.length > 0
+
+      await Promise.all(previousAppCacheNames.map((name) => caches.delete(name)))
       await self.clients.claim()
+
+      // Existing tabs are still running the old bundle; reload them once so the
+      // freshly precached shell and assets take effect without Ctrl+F5.
+      if (hadPreviousAppCache) {
+        const windowClients = await self.clients.matchAll({
+          type: 'window',
+          includeUncontrolled: true,
+        })
+        for (const client of windowClients) {
+          if (client.frameType === 'top-level') {
+            client.navigate(client.url).catch(() => {})
+          }
+        }
+      }
     })(),
   )
 })
@@ -90,7 +114,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(CACHE_NAME)
         try {
-          const response = await fetch(request)
+          const response = await fetch(request.url, { cache: 'no-store' })
           if (response.ok) await cache.put(APP_SHELL_URL, response.clone())
           return response
         } catch {
